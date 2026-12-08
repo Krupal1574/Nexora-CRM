@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { CrmShell } from "@/components/crm-shell";
+import { ThemeSwitcher } from "@/components/theme-switcher";
+import { useTheme } from "@/lib/crm/theme-context";
 import { SoonButton } from "@/lib/crm/toast-context";
 
 interface CrmStatusInfo {
@@ -18,6 +20,7 @@ interface CrmStatusInfo {
 
 export default function SettingsPage() {
   const [status, setStatus] = useState<CrmStatusInfo | null>(null);
+  const { theme, resolvedTheme } = useTheme();
 
   useEffect(() => {
     fetch("/api/crm/status")
@@ -25,13 +28,6 @@ export default function SettingsPage() {
       .then((d) => setStatus(d))
       .catch(() => setStatus({ connected: false }));
   }, []);
-
-  const toggleTheme = () => {
-    const root = document.documentElement;
-    const isDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const current = root.dataset.theme || (isDark ? "dark" : "light");
-    root.dataset.theme = current === "dark" ? "light" : "dark";
-  };
 
   return (
     <CrmShell>
@@ -57,9 +53,12 @@ export default function SettingsPage() {
 
         <div className="card">
           <b>Appearance</b>
-          <div className="row sw-row">
-            <span>Dark / Light theme</span>
-            <button className="btn ghost" onClick={toggleTheme}>Toggle theme</button>
+          <p style={{ color: "var(--mu)", fontSize: 13, margin: "6px 0 12px" }}>
+            Choose Light, Dark, or follow your System default ({theme === "system" ? `currently ${resolvedTheme}` : `${theme} active`}).
+          </p>
+          <div className="row" style={{ borderBottom: 0, padding: "4px 0" }}>
+            <span>Color theme</span>
+            <ThemeSwitcher />
           </div>
         </div>
 

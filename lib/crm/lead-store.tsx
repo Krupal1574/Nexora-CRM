@@ -144,13 +144,13 @@ function mapApiLead(l: any): CrmLead {
   const remarkNote: LeadNote[] =
     l.remark && !dbNotes.some((n) => n.text === l.remark)
       ? [
-          {
-            id: `note-remark-${l.id}`,
-            text: l.remark,
-            author: l.leadPerson || "Team",
-            createdAt: createdIso,
-          },
-        ]
+        {
+          id: `note-remark-${l.id}`,
+          text: l.remark,
+          author: l.leadPerson || "Team",
+          createdAt: createdIso,
+        },
+      ]
       : [];
 
   return {
@@ -255,8 +255,8 @@ export function LeadStoreProvider({ children }: { children: ReactNode }) {
       (data.leadType === "Hot Lead"
         ? "Hot"
         : data.leadType === "Warm Lead"
-        ? "Warm"
-        : "New");
+          ? "Warm"
+          : "New");
     const lead: CrmLead = {
       id,
       name: data.name,
@@ -282,13 +282,13 @@ export function LeadStoreProvider({ children }: { children: ReactNode }) {
       stage: data.stage || "New Lead",
       notes: data.remark
         ? [
-            {
-              id: genId("note"),
-              text: data.remark,
-              author: data.leadPerson || "Yatri",
-              createdAt: now,
-            },
-          ]
+          {
+            id: genId("note"),
+            text: data.remark,
+            author: data.leadPerson || "Yatri",
+            createdAt: now,
+          },
+        ]
         : [],
       activities: [
         {

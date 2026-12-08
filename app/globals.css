@@ -4,13 +4,14 @@
   --navy: #203548;        /* deep slate: sidebar, toast, dark buttons */
   --navy2: #2C4760;       /* slate hover */
   --bl: #8FB8D8;          /* powder blue: secondary accent */
+  --link: #1D5B8C;        /* accessible link blue on light cards */
   --or: #F26A21;          /* Nexora orange: primary action */
   --or-hover: #D95A15;
   --bg: #F5F1E8;          /* soft cream */
   --card: #FFFFFF;        /* surfaces */
   --tx: #171717;          /* charcoal */
-  --mu: #77736D;          /* warm gray (use for secondary text only) */
-  --bd: #E5E5E5;          /* light neutral border */
+  --mu: #6B6760;          /* warm gray (use for secondary text only) */
+  --bd: #E2DDD3;          /* light neutral border */
   --ok: #1f9d6b;
   --bad: #d64545;         /* generic errors */
   --open: #FF2B2B;        /* open-role status */
@@ -28,6 +29,7 @@
     --tx: #F3EEE2;
     --mu: #a29d92;
     --bd: #34343a;
+    --link: #8FB8D8;
   }
 }
 :root[data-theme="dark"] {
@@ -36,6 +38,7 @@
   --tx: #F3EEE2;
   --mu: #a29d92;
   --bd: #34343a;
+  --link: #8FB8D8;
 }
 
 /* ─── Reset ─── */
@@ -317,7 +320,7 @@ tr:last-child td { border: 0; }
   border-radius: var(--radius);
   padding: 0;
   overflow: hidden;
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 4px 20px rgba(32, 53, 72, 0.08);
 }
 
 .table-scroll-wrapper {
@@ -528,24 +531,68 @@ tr:last-child td { border: 0; }
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.02em;
-  background: rgba(143, 184, 216, 0.14);
-  color: #58a6ff;
-  border: 1px solid rgba(143, 184, 216, 0.25);
+  background: #E6F0F7;
+  color: #1D5B8C;
+  border: 1px solid rgba(29, 91, 140, 0.22);
 }
 
 .visa-badge.opt {
+  background: #DCF4E8;
+  color: #14704B;
+  border-color: rgba(20, 112, 75, 0.25);
+}
+
+.visa-badge.h1b {
+  background: #FDEBDD;
+  color: #B44B10;
+  border-color: rgba(180, 75, 16, 0.25);
+}
+
+.visa-badge.gc {
+  background: #EFE7FC;
+  color: #6B3FA0;
+  border-color: rgba(107, 63, 160, 0.25);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .visa-badge {
+    background: rgba(143, 184, 216, 0.14);
+    color: #58a6ff;
+    border-color: rgba(143, 184, 216, 0.25);
+  }
+  :root:not([data-theme="light"]) .visa-badge.opt {
+    background: rgba(31, 157, 107, 0.14);
+    color: #3fb950;
+    border-color: rgba(31, 157, 107, 0.25);
+  }
+  :root:not([data-theme="light"]) .visa-badge.h1b {
+    background: rgba(242, 106, 33, 0.14);
+    color: #F58A4E;
+    border-color: rgba(242, 106, 33, 0.25);
+  }
+  :root:not([data-theme="light"]) .visa-badge.gc {
+    background: rgba(163, 113, 247, 0.14);
+    color: #bc8cff;
+    border-color: rgba(163, 113, 247, 0.25);
+  }
+}
+
+:root[data-theme="dark"] .visa-badge {
+  background: rgba(143, 184, 216, 0.14);
+  color: #58a6ff;
+  border-color: rgba(143, 184, 216, 0.25);
+}
+:root[data-theme="dark"] .visa-badge.opt {
   background: rgba(31, 157, 107, 0.14);
   color: #3fb950;
   border-color: rgba(31, 157, 107, 0.25);
 }
-
-.visa-badge.h1b {
+:root[data-theme="dark"] .visa-badge.h1b {
   background: rgba(242, 106, 33, 0.14);
   color: #F58A4E;
   border-color: rgba(242, 106, 33, 0.25);
 }
-
-.visa-badge.gc {
+:root[data-theme="dark"] .visa-badge.gc {
   background: rgba(163, 113, 247, 0.14);
   color: #bc8cff;
   border-color: rgba(163, 113, 247, 0.25);
@@ -988,14 +1035,25 @@ tr:last-child td { border: 0; }
 }
 
 .login-error-box {
-  background: rgba(214, 69, 69, 0.12);
-  border: 1px solid rgba(214, 69, 69, 0.25);
-  color: #ff6b6b;
+  background: rgba(214, 69, 69, 0.10);
+  border: 1px solid rgba(214, 69, 69, 0.30);
+  color: #B42318;
   padding: 10px 14px;
   border-radius: 10px;
   font-size: 13px;
   margin-bottom: 16px;
   text-align: center;
+  font-weight: 600;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .login-error-box {
+    background: rgba(214, 69, 69, 0.14);
+    color: #ff6b6b;
+  }
+}
+:root[data-theme="dark"] .login-error-box {
+  background: rgba(214, 69, 69, 0.14);
+  color: #ff6b6b;
 }
 
 .login-form {
@@ -1616,3 +1674,55 @@ tr:last-child td { border: 0; }
 .login-quick-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .login-quick-card { min-width: 0; }
 @media (max-width: 480px) { .login-quick-list { grid-template-columns: minmax(0, 1fr); } }
+
+/* ─── Theme Switcher (Light / Dark / System) ─── */
+.theme-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background: var(--bg);
+  border: 1px solid var(--bd);
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+
+.theme-switcher-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--mu);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.theme-switcher-btn:hover {
+  color: var(--tx);
+}
+
+.theme-switcher-btn.active {
+  background: var(--card);
+  color: var(--tx);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.theme-switcher.compact .theme-switcher-btn {
+  padding: 4px 8px;
+  font-size: 11.5px;
+}
+
+@media (max-width: 640px) {
+  .theme-switcher.compact .theme-switcher-label {
+    display: none;
+  }
+  .theme-switcher.compact .theme-switcher-btn {
+    padding: 5px 7px;
+  }
+}

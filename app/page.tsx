@@ -91,7 +91,7 @@ export default function DashboardPage() {
         <div className="card">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
             <b>Candidate Pipeline Snapshot</b>
-            <Link href="/pipeline" style={{ color: "var(--bl)", fontSize: 13, textDecoration: "none" }}>
+            <Link href="/pipeline" style={{ color: "var(--link)", fontSize: 13, fontWeight: 600, textDecoration: "none" }}>
               View Kanban board →
             </Link>
           </div>
@@ -117,7 +117,7 @@ export default function DashboardPage() {
         <div className="card">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
             <b>Today&apos;s Follow-ups &amp; Tasks</b>
-            <Link href="/tasks" style={{ color: "var(--bl)", fontSize: 13, textDecoration: "none" }}>
+            <Link href="/tasks" style={{ color: "var(--link)", fontSize: 13, fontWeight: 600, textDecoration: "none" }}>
               All tasks ({pendingTasks.length}) →
             </Link>
           </div>
@@ -159,7 +159,7 @@ export default function DashboardPage() {
         <div className="card">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
             <b>Active Prospect Leads</b>
-            <Link href="/leads" style={{ color: "var(--bl)", fontSize: 13, textDecoration: "none" }}>
+            <Link href="/leads" style={{ color: "var(--link)", fontSize: 13, fontWeight: 600, textDecoration: "none" }}>
               Manage leads →
             </Link>
           </div>

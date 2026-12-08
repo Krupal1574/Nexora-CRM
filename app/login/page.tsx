@@ -4,6 +4,7 @@ import { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth, REQUIRED_DOMAIN, isValidNexoraEmail } from "@/lib/crm/auth-context";
 import { useToast } from "@/lib/crm/toast-context";
+import { ThemeSwitcher } from "@/components/theme-switcher";
 
 function LoginForm() {
   const router = useRouter();
@@ -109,7 +110,10 @@ function LoginForm() {
         <div className="login-hero-foot">Nexora Staffing LLP</div>
       </aside>
 
-      <main className="login-panel">
+      <main className="login-panel" style={{ position: "relative" }}>
+        <div style={{ position: "absolute", top: 18, right: 20, zIndex: 5 }}>
+          <ThemeSwitcher compact />
+        </div>
         <div className="login-card">
           {/* Brand Header */}
           <div className="login-brand">

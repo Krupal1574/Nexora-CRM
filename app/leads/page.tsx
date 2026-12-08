@@ -364,7 +364,7 @@ export default function LeadsPage() {
         pagePath: "/leads",
         details: `Exported ${filtered.length} leads from /leads as CSV`,
       }),
-    }).catch(() => {});
+    }).catch(() => { });
   };
 
   return (
@@ -904,76 +904,76 @@ export default function LeadsPage() {
                     </div>
                   ) : (
                     <>
-                    {visibleList.map((lead) => (
-                      <div
-                        key={lead.id}
-                        className="kanban-card"
-                        draggable
-                        onDragStart={(e) => e.dataTransfer.setData("text/plain", lead.id)}
-                        style={{ cursor: "grab" }}
-                      >
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 6 }}>
-                          <Link
-                            href={`/leads/${lead.id}`}
-                            style={{ fontWeight: 700, fontSize: 13, textDecoration: "none", color: "inherit" }}
-                          >
-                            {lead.name}
-                          </Link>
-                          <span
-                            className={`pill ${getPillClass(lead.leadType || lead.temperature)}`}
-                            style={{ fontSize: 9, padding: "2px 6px" }}
-                          >
-                            {lead.leadType || lead.temperature}
-                          </span>
+                      {visibleList.map((lead) => (
+                        <div
+                          key={lead.id}
+                          className="kanban-card"
+                          draggable
+                          onDragStart={(e) => e.dataTransfer.setData("text/plain", lead.id)}
+                          style={{ cursor: "grab" }}
+                        >
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 6 }}>
+                            <Link
+                              href={`/leads/${lead.id}`}
+                              style={{ fontWeight: 700, fontSize: 13, textDecoration: "none", color: "inherit" }}
+                            >
+                              {lead.name}
+                            </Link>
+                            <span
+                              className={`pill ${getPillClass(lead.leadType || lead.temperature)}`}
+                              style={{ fontSize: 9, padding: "2px 6px" }}
+                            >
+                              {lead.leadType || lead.temperature}
+                            </span>
+                          </div>
+                          <small style={{ display: "block", color: "var(--mu)", marginTop: 2 }}>
+                            {lead.technology || lead.company}
+                          </small>
+                          <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8, fontSize: 11, color: "var(--mu)" }}>
+                            <span>📍 {lead.location}</span>
+                            {lead.visaStatus && <span className="pill" style={{ fontSize: 10 }}>{lead.visaStatus}</span>}
+                          </div>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8, paddingTop: 6, borderTop: "1px solid var(--bd)" }}>
+                            <span style={{ fontSize: 10, color: "var(--mu)" }}>
+                              👤 {lead.salesPerson || lead.owner}
+                            </span>
+                            <select
+                              value={lead.stage}
+                              onChange={(e) => {
+                                const target = e.target.value as LeadStage;
+                                store.changeStage(lead.id, target, "Krupal P.");
+                                show(`Moved ${lead.name} to ${target}`);
+                              }}
+                              onClick={(e) => e.stopPropagation()}
+                              style={{
+                                fontSize: 10,
+                                padding: "2px 4px",
+                                width: "auto",
+                                borderRadius: 4,
+                                border: "1px solid var(--bd)",
+                                background: "var(--bg)",
+                              }}
+                              title="Move stage"
+                            >
+                              {LEAD_STAGES.map((s) => (
+                                <option key={s} value={s}>{s}</option>
+                              ))}
+                            </select>
+                          </div>
                         </div>
-                        <small style={{ display: "block", color: "var(--mu)", marginTop: 2 }}>
-                          {lead.technology || lead.company}
-                        </small>
-                        <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8, fontSize: 11, color: "var(--mu)" }}>
-                          <span>📍 {lead.location}</span>
-                          {lead.visaStatus && <span className="pill" style={{ fontSize: 10 }}>{lead.visaStatus}</span>}
-                        </div>
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8, paddingTop: 6, borderTop: "1px solid var(--bd)" }}>
-                          <span style={{ fontSize: 10, color: "var(--mu)" }}>
-                            👤 {lead.salesPerson || lead.owner}
-                          </span>
-                          <select
-                            value={lead.stage}
-                            onChange={(e) => {
-                              const target = e.target.value as LeadStage;
-                              store.changeStage(lead.id, target, "Krupal P.");
-                              show(`Moved ${lead.name} to ${target}`);
-                            }}
-                            onClick={(e) => e.stopPropagation()}
-                            style={{
-                              fontSize: 10,
-                              padding: "2px 4px",
-                              width: "auto",
-                              borderRadius: 4,
-                              border: "1px solid var(--bd)",
-                              background: "var(--bg)",
-                            }}
-                            title="Move stage"
-                          >
-                            {LEAD_STAGES.map((s) => (
-                              <option key={s} value={s}>{s}</option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-                    ))}
-                    {list.length > colLimit && (
-                      <button
-                        type="button"
-                        className="btn ghost"
-                        style={{ width: "100%", fontSize: 12, marginTop: 6 }}
-                        onClick={() =>
-                          setKanbanLimits((prev) => ({ ...prev, [stage]: colLimit + 50 }))
-                        }
-                      >
-                        Load more ({list.length - colLimit} remaining)
-                      </button>
-                    )}
+                      ))}
+                      {list.length > colLimit && (
+                        <button
+                          type="button"
+                          className="btn ghost"
+                          style={{ width: "100%", fontSize: 12, marginTop: 6 }}
+                          onClick={() =>
+                            setKanbanLimits((prev) => ({ ...prev, [stage]: colLimit + 50 }))
+                          }
+                        >
+                          Load more ({list.length - colLimit} remaining)
+                        </button>
+                      )}
                     </>
                   )}
                 </div>

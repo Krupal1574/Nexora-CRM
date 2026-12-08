@@ -173,79 +173,79 @@ export default function PipelinePage() {
                       </div>
                     ) : (
                       <>
-                      {visible.map((l) => (
-                        <div
-                          key={l.id}
-                          className="kanban-card"
-                          draggable
-                          onDragStart={(e) => handleLeadDragStart(e, l.id)}
-                          style={{ cursor: "grab" }}
-                        >
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 6 }}>
-                            <Link
-                              href={`/leads/${l.id}`}
-                              style={{
-                                fontWeight: 700,
-                                color: "inherit",
-                                textDecoration: "none",
-                                fontSize: 13,
-                              }}
-                            >
-                              {l.name}
-                            </Link>
-                            <span
-                              className={`pill ${getPillClass(l.leadType || l.temperature)}`}
-                              style={{ fontSize: 9, padding: "2px 6px" }}
-                            >
-                              {l.leadType || l.temperature}
-                            </span>
+                        {visible.map((l) => (
+                          <div
+                            key={l.id}
+                            className="kanban-card"
+                            draggable
+                            onDragStart={(e) => handleLeadDragStart(e, l.id)}
+                            style={{ cursor: "grab" }}
+                          >
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 6 }}>
+                              <Link
+                                href={`/leads/${l.id}`}
+                                style={{
+                                  fontWeight: 700,
+                                  color: "inherit",
+                                  textDecoration: "none",
+                                  fontSize: 13,
+                                }}
+                              >
+                                {l.name}
+                              </Link>
+                              <span
+                                className={`pill ${getPillClass(l.leadType || l.temperature)}`}
+                                style={{ fontSize: 9, padding: "2px 6px" }}
+                              >
+                                {l.leadType || l.temperature}
+                              </span>
+                            </div>
+                            <small style={{ color: "var(--mu)", display: "block", marginTop: 2 }}>
+                              {l.technology || l.company}
+                            </small>
+                            <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8, fontSize: 11, color: "var(--mu)" }}>
+                              <span>📍 {l.location}</span>
+                              {l.visaStatus && <span className="pill" style={{ fontSize: 10 }}>{l.visaStatus}</span>}
+                            </div>
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8, paddingTop: 6, borderTop: "1px solid var(--bd)" }}>
+                              <span style={{ fontSize: 10, color: "var(--mu)" }}>
+                                👤 {l.salesPerson || l.owner}
+                              </span>
+                              <select
+                                value={l.stage}
+                                onChange={(e) => {
+                                  const newStage = e.target.value as LeadStage;
+                                  leadStore.changeStage(l.id, newStage, "Krupal P.");
+                                  show(`Moved ${l.name} to ${newStage}`);
+                                }}
+                                onClick={(e) => e.stopPropagation()}
+                                style={{
+                                  fontSize: 10,
+                                  padding: "2px 4px",
+                                  width: "auto",
+                                  borderRadius: 4,
+                                  border: "1px solid var(--bd)",
+                                  background: "var(--bg)",
+                                }}
+                                title="Move stage"
+                              >
+                                {LEAD_STAGES.map((s) => (
+                                  <option key={s} value={s}>{s}</option>
+                                ))}
+                              </select>
+                            </div>
                           </div>
-                          <small style={{ color: "var(--mu)", display: "block", marginTop: 2 }}>
-                            {l.technology || l.company}
-                          </small>
-                          <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8, fontSize: 11, color: "var(--mu)" }}>
-                            <span>📍 {l.location}</span>
-                            {l.visaStatus && <span className="pill" style={{ fontSize: 10 }}>{l.visaStatus}</span>}
-                          </div>
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8, paddingTop: 6, borderTop: "1px solid var(--bd)" }}>
-                            <span style={{ fontSize: 10, color: "var(--mu)" }}>
-                              👤 {l.salesPerson || l.owner}
-                            </span>
-                            <select
-                              value={l.stage}
-                              onChange={(e) => {
-                                const newStage = e.target.value as LeadStage;
-                                leadStore.changeStage(l.id, newStage, "Krupal P.");
-                                show(`Moved ${l.name} to ${newStage}`);
-                              }}
-                              onClick={(e) => e.stopPropagation()}
-                              style={{
-                                fontSize: 10,
-                                padding: "2px 4px",
-                                width: "auto",
-                                borderRadius: 4,
-                                border: "1px solid var(--bd)",
-                                background: "var(--bg)",
-                              }}
-                              title="Move stage"
-                            >
-                              {LEAD_STAGES.map((s) => (
-                                <option key={s} value={s}>{s}</option>
-                              ))}
-                            </select>
-                          </div>
-                        </div>
-                      ))}
-                      {list.length > limit && (
-                        <button
-                          type="button"
-                          className="btn ghost"
-                          style={{ width: "100%", fontSize: 12 }}
-                          onClick={() => setColLimits((prev) => ({ ...prev, [stage]: limit + 50 }))}
-                        >
-                          Load more ({list.length - limit} remaining)
-                        </button>
-                      )}
+                        ))}
+                        {list.length > limit && (
+                          <button
+                            type="button"
+                            className="btn ghost"
+                            style={{ width: "100%", fontSize: 12 }}
+                            onClick={() => setColLimits((prev) => ({ ...prev, [stage]: limit + 50 }))}
+                          >
+                            Load more ({list.length - limit} remaining)
+                          </button>
+                        )}
                       </>
                     )}
                   </div>

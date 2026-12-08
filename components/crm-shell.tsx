@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { useAuth } from "@/lib/crm/auth-context";
 import { SecurityMonitor } from "@/components/security-monitor";
+import { ThemeSwitcher } from "@/components/theme-switcher";
 
 const NAV_ITEMS = [
   { href: "/", icon: "▦", label: "Dashboard" },
@@ -29,13 +30,6 @@ export function CrmShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { user, logout } = useAuth();
-
-  const toggleTheme = () => {
-    const root = document.documentElement;
-    const isDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const current = root.dataset.theme || (isDark ? "dark" : "light");
-    root.dataset.theme = current === "dark" ? "light" : "dark";
-  };
 
   return (
     <div className="app-shell">
@@ -112,9 +106,7 @@ export function CrmShell({ children }: { children: React.ReactNode }) {
             ☰
           </button>
           <input className="crm-header-search" placeholder="Search leads, candidates, jobs…" readOnly />
-          <button className="btn ghost" onClick={toggleTheme} title="Toggle theme">
-            ◐
-          </button>
+          <ThemeSwitcher compact />
 
           {/* User Profile Badge & Quick Sign Out */}
           {user ? (

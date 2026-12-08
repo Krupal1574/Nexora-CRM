@@ -187,16 +187,16 @@ export default function NotesPage() {
                 >
                   {form.targetType === "lead"
                     ? (leadFilter.trim()
-                        ? leadStore.leads.filter((l) => l.name.toLowerCase().includes(leadFilter.toLowerCase()))
-                        : leadStore.leads
-                      )
-                        .slice(0, 150)
-                        .map((l) => (
-                          <option key={l.id} value={l.id}>{l.name} ({l.company})</option>
-                        ))
+                      ? leadStore.leads.filter((l) => l.name.toLowerCase().includes(leadFilter.toLowerCase()))
+                      : leadStore.leads
+                    )
+                      .slice(0, 150)
+                      .map((l) => (
+                        <option key={l.id} value={l.id}>{l.name} ({l.company})</option>
+                      ))
                     : candStore.candidates.map((c) => (
-                        <option key={c.id} value={c.id}>{c.name} – {c.role}</option>
-                      ))}
+                      <option key={c.id} value={c.id}>{c.name} – {c.role}</option>
+                    ))}
                 </select>
               </div>
             </div>

@@ -109,10 +109,10 @@ export default function TasksPage() {
         i === -1
           ? "Yesterday"
           : i === 0
-          ? "Today"
-          : i === 1
-          ? "Tomorrow"
-          : d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+            ? "Today"
+            : i === 1
+              ? "Tomorrow"
+              : d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
       const dayTasks = store.tasks.filter((t) => t.dueDate === dateStr);
       days.push({ dateStr, label, tasks: dayTasks });
     }
