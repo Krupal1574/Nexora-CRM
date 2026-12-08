@@ -4,6 +4,9 @@ import { DEFAULT_ORG_ID, ensureCrmSchema, withTransaction } from "@/lib/crm/db";
 import {
   analyzeImportDuplicates,
   DEFAULT_DUPLICATE_OPTIONS,
+  normalizeEmail,
+  normalizeLinkedin,
+  normalizePhone,
   type DedupeComparableRecord,
   type DuplicateMatchOptions,
 } from "@/lib/crm/duplicates";
@@ -66,6 +69,9 @@ async function insertLeadChunk(client: PoolClient, items: NormalizedImportRow[])
     "remark",
     "location",
     "date",
+    "normalizedEmail",
+    "normalizedPhone",
+    "normalizedLinkedin",
   ];
 
   const values: any[] = [];
@@ -77,6 +83,9 @@ async function insertLeadChunk(client: PoolClient, items: NormalizedImportRow[])
     const temp = deriveTemperature(row.leadType);
     const salesPerson = row.salesPerson || "Support Admin";
     const leadSource = row.leadSource || "Spreadsheet Import";
+    const normEmail = normalizeEmail(row.email, true) || null;
+    const normPhone = normalizePhone(row.phone, true) || null;
+    const normLinkedin = normalizeLinkedin(row.linkedin) || null;
 
     const tuple = [
       id,
@@ -102,6 +111,9 @@ async function insertLeadChunk(client: PoolClient, items: NormalizedImportRow[])
       row.remark || "",
       row.location || "USA",
       row.date || new Date().toISOString().split("T")[0],
+      normEmail,
+      normPhone,
+      normLinkedin,
     ];
 
     const startIdx = values.length;
@@ -113,6 +125,7 @@ async function insertLeadChunk(client: PoolClient, items: NormalizedImportRow[])
   const sql = `
     INSERT INTO "CrmLead" (${cols.map((c) => `"${c}"`).join(", ")})
     VALUES ${placeholders.join(", ")}
+    ON CONFLICT DO NOTHING
   `;
   await client.query(sql, values);
 }
@@ -310,6 +323,9 @@ export async function executeBulkImport(input: BulkImportInput): Promise<BulkImp
   const rows = (input.rows || []).filter((r) => r && r.name && r.name.trim().length > 0);
 
   return withTransaction(async (client) => {
+    // Serialize concurrent imports per organization to prevent race-condition duplicates
+    await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`bulk_import_${DEFAULT_ORG_ID}_${targetType}`]);
+
     const existingRes =
       targetType === "leads"
         ? await client.query<DedupeComparableRecord>(

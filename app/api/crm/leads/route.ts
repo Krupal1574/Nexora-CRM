@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { DEFAULT_ORG_ID, query } from "@/lib/crm/db";
+import { DEFAULT_ORG_ID, ensureCrmSchema, query } from "@/lib/crm/db";
+import { normalizeEmail, normalizeLinkedin, normalizePhone } from "@/lib/crm/duplicates";
 
 export const dynamic = "force-dynamic";
 
@@ -86,17 +87,46 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    await ensureCrmSchema();
     const body = await req.json();
     const id = body.id || `lead_${crypto.randomUUID().replace(/-/g, "").slice(0, 14)}`;
+    const normEmail = normalizeEmail(body.email, true) || null;
+    const normPhone = normalizePhone(body.phone, true) || null;
+    const normLinkedin = normalizeLinkedin(body.linkedin) || null;
+
+    if (normEmail || normPhone || normLinkedin) {
+      const dupCheck = await query<{ id: string; name: string }>(
+        `SELECT "id", "name" FROM "CrmLead"
+         WHERE "organizationId" = $1
+           AND (
+             ($2::text IS NOT NULL AND "normalizedEmail" = $2)
+             OR ($3::text IS NOT NULL AND "normalizedPhone" = $3)
+             OR ($4::text IS NOT NULL AND "normalizedLinkedin" = $4)
+           )
+         LIMIT 1`,
+        [DEFAULT_ORG_ID, normEmail, normPhone, normLinkedin]
+      );
+      if (dupCheck.length > 0 && !body.id) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Duplicate lead detected: matches existing "${dupCheck[0].name}".`,
+            existingLeadId: dupCheck[0].id,
+          },
+          { status: 409 }
+        );
+      }
+    }
 
     const sql = `
       INSERT INTO "CrmLead" (
         "id", "organizationId", "name", "company", "title", "email", "phone", "linkedin",
         "stage", "temperature", "source", "owner", "value", "visaStatus", "experience",
         "leadType", "leadSource", "leadPerson", "salesPerson", "technology",
-        "accountRef", "remark", "location", "date"
+        "accountRef", "remark", "location", "date",
+        "normalizedEmail", "normalizedPhone", "normalizedLinkedin"
       ) VALUES (
-        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24
+        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27
       )
       ON CONFLICT ("id") DO UPDATE SET
         "name" = EXCLUDED."name",
@@ -105,6 +135,9 @@ export async function POST(req: NextRequest) {
         "phone" = EXCLUDED."phone",
         "linkedin" = EXCLUDED."linkedin",
         "stage" = EXCLUDED."stage",
+        "normalizedEmail" = EXCLUDED."normalizedEmail",
+        "normalizedPhone" = EXCLUDED."normalizedPhone",
+        "normalizedLinkedin" = EXCLUDED."normalizedLinkedin",
         "updatedAt" = CURRENT_TIMESTAMP
       RETURNING *
     `;
@@ -134,6 +167,9 @@ export async function POST(req: NextRequest) {
       body.remark || "",
       body.location || "USA",
       body.date || new Date().toISOString().split("T")[0],
+      normEmail,
+      normPhone,
+      normLinkedin,
     ];
 
     const result = await query(sql, params);

@@ -187,6 +187,18 @@ export async function ensureCrmSchema(): Promise<void> {
 
           CREATE INDEX IF NOT EXISTS "CrmLead_org_created_idx"
             ON "CrmLead" ("organizationId", "createdAt" DESC);
+          ALTER TABLE "CrmLead" ADD COLUMN IF NOT EXISTS "normalizedEmail" TEXT;
+          ALTER TABLE "CrmLead" ADD COLUMN IF NOT EXISTS "normalizedPhone" TEXT;
+          ALTER TABLE "CrmLead" ADD COLUMN IF NOT EXISTS "normalizedLinkedin" TEXT;
+          CREATE UNIQUE INDEX IF NOT EXISTS "CrmLead_org_norm_email_uq"
+            ON "CrmLead" ("organizationId", "normalizedEmail")
+            WHERE "normalizedEmail" IS NOT NULL AND "normalizedEmail" <> '';
+          CREATE UNIQUE INDEX IF NOT EXISTS "CrmLead_org_norm_phone_uq"
+            ON "CrmLead" ("organizationId", "normalizedPhone")
+            WHERE "normalizedPhone" IS NOT NULL AND "normalizedPhone" <> '';
+          CREATE UNIQUE INDEX IF NOT EXISTS "CrmLead_org_norm_linkedin_uq"
+            ON "CrmLead" ("organizationId", "normalizedLinkedin")
+            WHERE "normalizedLinkedin" IS NOT NULL AND "normalizedLinkedin" <> '';
           CREATE INDEX IF NOT EXISTS "CrmNote_org_record_idx"
             ON "CrmNote" ("organizationId", "recordType", "recordId");
           CREATE INDEX IF NOT EXISTS "CrmSheetSource_org_idx"
