@@ -17,6 +17,9 @@ import {
   type DedupeComparableRecord,
   type DuplicateMatchOptions,
 } from "@/lib/crm/duplicates";
+import { parseKpiCsv } from "@/lib/crm/platform/sheet-parser";
+import { isKpiTargetType, type SyncTargetType } from "@/lib/crm/platform/sheet-registry";
+import { upsertBdeKpiRows, upsertSalesKpiRows } from "@/lib/crm/platform/kpi-service";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +49,14 @@ export async function POST(req: NextRequest) {
 
     let sheetUrl = String(body.sheetUrl || "").trim();
     let sheetName = String(body.sheetName || "").trim();
-    let targetType: "leads" | "candidates" = body.targetType === "candidates" ? "candidates" : "leads";
+    let targetType: SyncTargetType =
+      body.targetType === "candidates"
+        ? "candidates"
+        : body.targetType === "sales_kpi"
+          ? "sales_kpi"
+          : body.targetType === "bde_kpi"
+            ? "bde_kpi"
+            : "leads";
     let duplicateMode: DuplicateStrategy = body.duplicateMode || "skip";
     let sourceName = String(body.name || "").trim();
     const sourceId = body.sourceId ? String(body.sourceId) : "";
@@ -63,7 +73,15 @@ export async function POST(req: NextRequest) {
       }
       sheetUrl = saved[0].sheetUrl;
       sheetName = sheetName || saved[0].sheetName || "";
-      targetType = (body.targetType || saved[0].targetType) === "candidates" ? "candidates" : "leads";
+      const rawTarget = body.targetType || saved[0].targetType;
+      targetType =
+        rawTarget === "candidates"
+          ? "candidates"
+          : rawTarget === "sales_kpi"
+            ? "sales_kpi"
+            : rawTarget === "bde_kpi"
+              ? "bde_kpi"
+              : "leads";
       duplicateMode = body.duplicateMode || saved[0].duplicateMode || "skip";
       sourceName = sourceName || saved[0].name;
     }
@@ -96,6 +114,80 @@ export async function POST(req: NextRequest) {
 
     // Fetch live CSV from Google Sheets
     const fetched = await fetchGoogleSheetCsv(sheetUrl, sheetName);
+
+    // Handle KPI targets via the extensible Sheet & KPI platform parser
+    if (isKpiTargetType(targetType)) {
+      const kpiParsed = parseKpiCsv(fetched.csvText, targetType);
+      const kpiRows = targetType === "sales_kpi" ? kpiParsed.salesRows : kpiParsed.bdeRows;
+      if (action === "preview") {
+        return NextResponse.json({
+          success: true,
+          spreadsheetId: fetched.spreadsheetId,
+          gid: fetched.gid,
+          sheetTitle: fetched.sheetTitle || sourceName || "KPI Sheet",
+          availableTabs: fetched.availableTabs || [],
+          detectedFormat: targetType,
+          headers: kpiParsed.headers,
+          dataRowCount: kpiRows.length,
+          kpiRows,
+          normalizedRows: [],
+          duplicateSummary: {
+            total: kpiRows.length,
+            newCount: kpiRows.length,
+            dbDuplicateCount: 0,
+            fileDuplicateCount: 0,
+            previewItems: [],
+          },
+        });
+      }
+
+      const effectiveName = sourceName || fetched.sheetTitle || `Google Sheet (${fetched.spreadsheetId.slice(0, 8)}…)`;
+      const session = getSessionFromRequest(req);
+      const effectiveActor = session?.name || actor;
+      const upsertRes =
+        targetType === "sales_kpi"
+          ? await upsertSalesKpiRows({ rows: kpiRows, sourceName: effectiveName, actor: effectiveActor, actionType: "Google Sheet KPI Sync" })
+          : await upsertBdeKpiRows({ rows: kpiRows, sourceName: effectiveName, actor: effectiveActor, actionType: "Google Sheet KPI Sync" });
+
+      await sendSecurityAlert({
+        eventType: "GOOGLE_SHEET_SYNC",
+        severity: "warning",
+        actorEmail: session?.email || "unknown",
+        actorName: effectiveActor,
+        pagePath: "/import",
+        ipAddress: req.headers.get("x-forwarded-for") || "",
+        userAgent: req.headers.get("user-agent") || "",
+        details: `Synced ${targetType} from Google Sheet "${effectiveName}": ${upsertRes.upsertedCount} row(s).`,
+      });
+
+      const summary = { addedCount: upsertRes.upsertedCount, updatedCount: 0, skippedCount: 0 };
+      let savedSource = null;
+      if (body.saveSource !== false) {
+        const id = sourceId || `gsheet_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
+        const savedRes = await query(
+          `
+            INSERT INTO "CrmSheetSource" (
+              "id", "organizationId", "name", "sheetUrl", "spreadsheetId", "gid", "sheetName",
+              "targetType", "duplicateMode", "lastSyncedAt", "lastSyncCount", "lastSyncStatus",
+              "lastSyncSummary", "createdBy"
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'update', CURRENT_TIMESTAMP, $9, 'synced', $10, $11)
+            ON CONFLICT ("id") DO UPDATE SET
+              "name" = EXCLUDED."name",
+              "sheetUrl" = EXCLUDED."sheetUrl",
+              "lastSyncedAt" = CURRENT_TIMESTAMP,
+              "lastSyncCount" = EXCLUDED."lastSyncCount",
+              "lastSyncStatus" = 'synced',
+              "lastSyncSummary" = EXCLUDED."lastSyncSummary",
+              "updatedAt" = CURRENT_TIMESTAMP
+            RETURNING *
+          `,
+          [id, DEFAULT_ORG_ID, effectiveName, sheetUrl, fetched.spreadsheetId, fetched.gid, sheetName, targetType, upsertRes.upsertedCount, `${upsertRes.upsertedCount} KPI row(s) synced`, effectiveActor]
+        );
+        savedSource = savedRes[0] || null;
+      }
+      return NextResponse.json({ success: true, summary, source: savedSource });
+    }
+
     const parsed = extractSpreadsheetParts(fetched.csvText);
     const detectedFormat = detectImportFormat(parsed.headers);
     const autoMap = buildAutoColumnMapping(parsed.headers, detectedFormat);

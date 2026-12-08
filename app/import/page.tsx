@@ -31,6 +31,7 @@ import type { BulkImportSummary, DuplicateStrategy } from "@/lib/crm/bulk-import
 
 type ActiveTab = "import" | "gsheets" | "duplicates" | "export" | "history";
 type TargetEntity = "leads" | "candidates";
+type GoogleSheetTarget = "leads" | "candidates" | "sales_kpi" | "bde_kpi";
 
 interface SheetSourceRecord {
   id: string;
@@ -122,7 +123,7 @@ export default function ImportExportPage() {
   const [sheetUrl, setSheetUrl] = useState("");
   const [sheetTabName, setSheetTabName] = useState("");
   const [sheetAlias, setSheetAlias] = useState("");
-  const [sheetTarget, setSheetTarget] = useState<TargetEntity>("leads");
+  const [sheetTarget, setSheetTarget] = useState<GoogleSheetTarget>("leads");
   const [sheetDupMode, setSheetDupMode] = useState<DuplicateStrategy>("skip");
   const [sheetLoading, setSheetLoading] = useState(false);
   const [sheetPreview, setSheetPreview] = useState<GoogleSheetPreview | null>(null);
@@ -977,9 +978,11 @@ export default function ImportExportPage() {
               </div>
               <div>
                 <label style={{ fontSize: 12, color: "var(--mu)", display: "block", marginBottom: 4 }}>Target Table</label>
-                <select value={sheetTarget} onChange={(e) => setSheetTarget(e.target.value as TargetEntity)}>
+                <select value={sheetTarget} onChange={(e) => setSheetTarget(e.target.value as GoogleSheetTarget)}>
                   <option value="leads">Leads Pipeline</option>
                   <option value="candidates">Candidates Pool</option>
+                  <option value="sales_kpi">Sales KPI (Daily Report)</option>
+                  <option value="bde_kpi">BDE KPI (BDE Report)</option>
                 </select>
               </div>
               <div>

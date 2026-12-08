@@ -21,6 +21,8 @@ export async function GET() {
       notes: number;
       sheet_sources: number;
       emails_sent: number;
+      sales_kpi: number;
+      bde_kpi: number;
     }>(
       `
       SELECT
@@ -31,7 +33,9 @@ export async function GET() {
         (SELECT COUNT(*)::int FROM "CrmTask" WHERE "organizationId" = $1) AS tasks,
         (SELECT COUNT(*)::int FROM "CrmNote" WHERE "organizationId" = $1) AS notes,
         (SELECT COUNT(*)::int FROM "CrmSheetSource" WHERE "organizationId" = $1) AS sheet_sources,
-        (SELECT COUNT(*)::int FROM "CrmSecurityEvent" WHERE "organizationId" = $1 AND "emailSent" = TRUE) AS emails_sent
+        (SELECT COUNT(*)::int FROM "CrmSecurityEvent" WHERE "organizationId" = $1 AND "emailSent" = TRUE) AS emails_sent,
+        (SELECT COUNT(*)::int FROM "CrmSalesKpi" WHERE "organizationId" = $1) AS sales_kpi,
+        (SELECT COUNT(*)::int FROM "CrmBdeKpi" WHERE "organizationId" = $1) AS bde_kpi
       `,
       [DEFAULT_ORG_ID]
     );
@@ -45,6 +49,8 @@ export async function GET() {
       notes: 0,
       sheet_sources: 0,
       emails_sent: 0,
+      sales_kpi: 0,
+      bde_kpi: 0,
     };
 
     const hasResend = Boolean(process.env.RESEND_API_KEY);

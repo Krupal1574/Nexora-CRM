@@ -9,6 +9,7 @@ import { ThemeSwitcher } from "@/components/theme-switcher";
 
 const NAV_ITEMS = [
   { href: "/", icon: "▦", label: "Dashboard" },
+  { href: "/kpi", icon: "▥", label: "KPI & Reports" },
   { href: "/leads", icon: "◎", label: "Leads" },
   { href: "/candidates", icon: "☺", label: "Candidates" },
   { href: "/import", icon: "⇅", label: "Import / Export" },

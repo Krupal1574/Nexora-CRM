@@ -138,6 +138,53 @@ export async function ensureCrmSchema(): Promise<void> {
             "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
           );
 
+          CREATE TABLE IF NOT EXISTS "CrmSalesKpi" (
+            "id" TEXT PRIMARY KEY,
+            "organizationId" TEXT NOT NULL,
+            "reportDate" TEXT NOT NULL,
+            "salesPerson" TEXT NOT NULL,
+            "newLeads" INTEGER NOT NULL DEFAULT 0,
+            "newCalls" INTEGER NOT NULL DEFAULT 0,
+            "followUps" INTEGER NOT NULL DEFAULT 0,
+            "vm" INTEGER NOT NULL DEFAULT 0,
+            "connect" INTEGER NOT NULL DEFAULT 0,
+            "callDurationMin" DOUBLE PRECISION NOT NULL DEFAULT 0,
+            "pipeline" INTEGER NOT NULL DEFAULT 0,
+            "closings" INTEGER NOT NULL DEFAULT 0,
+            "targetAmount" DOUBLE PRECISION NOT NULL DEFAULT 0,
+            "amountReceived" DOUBLE PRECISION NOT NULL DEFAULT 0,
+            "pendingTarget" DOUBLE PRECISION NOT NULL DEFAULT 0,
+            "remarks" TEXT NOT NULL DEFAULT '',
+            "sourceName" TEXT NOT NULL DEFAULT 'Manual',
+            "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE ("organizationId", "reportDate", "salesPerson")
+          );
+
+          CREATE TABLE IF NOT EXISTS "CrmBdeKpi" (
+            "id" TEXT PRIMARY KEY,
+            "organizationId" TEXT NOT NULL,
+            "reportDate" TEXT NOT NULL,
+            "leadPerson" TEXT NOT NULL,
+            "newLeads" INTEGER NOT NULL DEFAULT 0,
+            "hotLeads" INTEGER NOT NULL DEFAULT 0,
+            "coldLeads" INTEGER NOT NULL DEFAULT 0,
+            "totalLeads" INTEGER NOT NULL DEFAULT 0,
+            "target" INTEGER NOT NULL DEFAULT 0,
+            "pendingTarget" INTEGER NOT NULL DEFAULT 0,
+            "completeTarget" INTEGER NOT NULL DEFAULT 0,
+            "remarks" TEXT NOT NULL DEFAULT '',
+            "sourceName" TEXT NOT NULL DEFAULT 'Manual',
+            "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE ("organizationId", "reportDate", "leadPerson")
+          );
+
+          CREATE INDEX IF NOT EXISTS "CrmSalesKpi_org_date_idx"
+            ON "CrmSalesKpi" ("organizationId", "reportDate" DESC);
+          CREATE INDEX IF NOT EXISTS "CrmBdeKpi_org_date_idx"
+            ON "CrmBdeKpi" ("organizationId", "reportDate" DESC);
+
           CREATE INDEX IF NOT EXISTS "CrmLead_org_created_idx"
             ON "CrmLead" ("organizationId", "createdAt" DESC);
           CREATE INDEX IF NOT EXISTS "CrmNote_org_record_idx"

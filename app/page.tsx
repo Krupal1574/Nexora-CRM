@@ -41,6 +41,7 @@ export default function DashboardPage() {
           <p className="page-sub">Here’s what’s happening across Nexora recruitment today.</p>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
+          <Link href="/kpi" className="btn navy" style={{ textDecoration: "none" }}>▥ KPI Reports</Link>
           <Link href="/leads" className="btn">+ New lead</Link>
           <Link href="/candidates" className="btn ghost">+ Add talent</Link>
         </div>
