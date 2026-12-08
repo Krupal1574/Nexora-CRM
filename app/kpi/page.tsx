@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import { CrmShell } from "@/components/crm-shell";
+import { GoogleAccountConnect } from "@/components/google-account-connect";
 import { Modal, useConfirm } from "@/components/ui";
 import { useAuth } from "@/lib/crm/auth-context";
 import { useToast } from "@/lib/crm/toast-context";
@@ -42,6 +43,14 @@ export default function KpiReportsPage() {
   const { confirm, ConfirmDialog } = useConfirm();
 
   const [tab, setTab] = useState<KpiTab>("sales");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.get("google") || sp.get("googleError") || sp.get("tab") === "sync") {
+      setTab("sync");
+    }
+  }, []);
   const [loading, setLoading] = useState(true);
 
   const [salesRows, setSalesRows] = useState<SalesKpiRecord[]>([]);
@@ -983,7 +992,16 @@ export default function KpiReportsPage() {
 
       {/* TAB 3: GOOGLE SHEETS KPI SYNC */}
       {tab === "sync" && (
-        <div className="grid g2">
+        <div style={{ display: "grid", gap: 14 }}>
+          <GoogleAccountConnect
+            returnTo="/kpi"
+            onSelectSheet={(sel) => {
+              setSheetUrl(sel.url);
+              if (!sheetAlias) setSheetAlias(sel.title);
+              if (sel.tabName) setSheetName(sel.tabName);
+            }}
+          />
+          <div className="grid g2">
           <form className="card" onSubmit={handleSyncGoogleSheet}>
             <b>Connect &amp; Sync KPI Google Sheet</b>
             <p style={{ color: "var(--mu)", fontSize: 12.5, margin: "6px 0 12px" }}>
@@ -1101,6 +1119,7 @@ export default function KpiReportsPage() {
               </div>
             )}
           </div>
+        </div>
         </div>
       )}
 

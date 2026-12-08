@@ -1,3 +1,5 @@
+import { fetchGoogleSheetCsvViaOAuth } from "@/lib/crm/google-oauth";
+
 export interface ParsedGoogleSheetRef {
   spreadsheetId: string;
   gid: string;
@@ -101,6 +103,28 @@ export async function fetchGoogleSheetCsv(
   sheetName?: string
 ): Promise<GoogleSheetFetchResult> {
   const ref = parseGoogleSheetUrl(rawUrl, sheetName);
+
+  // If a Google account is connected via OAuth 2.0 consent, read private/shared sheets directly
+  if (!ref.isPublishedUrl) {
+    try {
+      const oauthRes = await fetchGoogleSheetCsvViaOAuth({
+        spreadsheetId: ref.spreadsheetId,
+        gid: ref.gid,
+        sheetName,
+      });
+      if (oauthRes && oauthRes.csvText.trim()) {
+        return {
+          csvText: oauthRes.csvText,
+          spreadsheetId: ref.spreadsheetId,
+          gid: ref.gid,
+          sheetTitle: oauthRes.sheetTitle,
+          availableTabs: oauthRes.availableTabs,
+        };
+      }
+    } catch {
+      // Fall back to public CSV export if OAuth token lacks access to this sheet
+    }
+  }
 
   // Optional metadata lookup if API key is configured
   let sheetTitle: string | undefined;

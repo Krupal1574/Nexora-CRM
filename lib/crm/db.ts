@@ -185,6 +185,22 @@ export async function ensureCrmSchema(): Promise<void> {
           CREATE INDEX IF NOT EXISTS "CrmBdeKpi_org_date_idx"
             ON "CrmBdeKpi" ("organizationId", "reportDate" DESC);
 
+          CREATE TABLE IF NOT EXISTS "CrmOAuthConnection" (
+            "id" TEXT PRIMARY KEY,
+            "organizationId" TEXT NOT NULL,
+            "provider" TEXT NOT NULL,
+            "accountEmail" TEXT NOT NULL DEFAULT '',
+            "accountName" TEXT NOT NULL DEFAULT '',
+            "accessTokenEnc" TEXT NOT NULL,
+            "refreshTokenEnc" TEXT NOT NULL DEFAULT '',
+            "scope" TEXT NOT NULL DEFAULT '',
+            "expiresAt" TIMESTAMP(3),
+            "connectedBy" TEXT NOT NULL DEFAULT '',
+            "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE ("organizationId", "provider")
+          );
+
           CREATE INDEX IF NOT EXISTS "CrmLead_org_created_idx"
             ON "CrmLead" ("organizationId", "createdAt" DESC);
           ALTER TABLE "CrmLead" ADD COLUMN IF NOT EXISTS "normalizedEmail" TEXT;

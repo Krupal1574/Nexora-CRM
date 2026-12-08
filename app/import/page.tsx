@@ -7,6 +7,7 @@ import { useToast } from "@/lib/crm/toast-context";
 import { useLeadStore } from "@/lib/crm/lead-store";
 import { useCandidateStore } from "@/lib/crm/candidate-store";
 import { useAuth } from "@/lib/crm/auth-context";
+import { GoogleAccountConnect } from "@/components/google-account-connect";
 import {
   buildAutoColumnMapping,
   detectImportFormat,
@@ -103,6 +104,14 @@ export default function ImportExportPage() {
   const actor = user?.name || "Support Admin";
 
   const [activeTab, setActiveTab] = useState<ActiveTab>("import");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.get("google") || sp.get("googleError") || sp.get("tab") === "gsheets") {
+      setActiveTab("gsheets");
+    }
+  }, []);
 
   /* ── Tab 1: File Import (Excel / CSV) ── */
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -942,6 +951,14 @@ export default function ImportExportPage() {
          ═══════════════════════════════════════════════════════════════════════ */}
       {activeTab === "gsheets" && (
         <div className="grid" style={{ gap: 16 }}>
+          <GoogleAccountConnect
+            returnTo="/import"
+            onSelectSheet={(sel) => {
+              setSheetUrl(sel.url);
+              if (!sheetAlias) setSheetAlias(sel.title);
+              if (sel.tabName !== undefined) setSheetTabName(sel.tabName);
+            }}
+          />
           <div className="card">
             <b style={{ fontSize: 16 }}>Connect a Google Sheet</b>
             <p style={{ margin: "4px 0 14px", color: "var(--mu)", fontSize: 13 }}>
