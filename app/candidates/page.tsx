@@ -161,6 +161,14 @@ export default function CandidatesPage() {
           </p>
         </div>
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+          <button
+            className="btn ghost"
+            type="button"
+            onClick={() => void store.refreshCandidates()}
+            title="Sync latest candidates from PostgreSQL"
+          >
+            ↻ Sync
+          </button>
           <button className="btn ghost" type="button" onClick={() => setShowResumeParser(true)}>
             ✦ Parse Resume
           </button>

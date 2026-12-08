@@ -10,6 +10,7 @@ import {
 } from "react";
 import type { Job } from "@/lib/crm/sample-data";
 import { SAMPLE_JOBS } from "@/lib/crm/sample-data";
+import { useAuth } from "@/lib/crm/auth-context";
 
 export interface CrmJob extends Job {
   id: string;
@@ -53,11 +54,13 @@ export function useJobStore() {
 }
 
 export function JobStoreProvider({ children }: { children: ReactNode }) {
+  const { user, isLoading: authLoading } = useAuth();
   const [jobs, setJobs] = useState<CrmJob[]>(INITIAL_JOBS);
 
   useEffect(() => {
+    if (authLoading || !user) return;
     let mounted = true;
-    fetch("/api/crm/jobs")
+    fetch("/api/crm/jobs", { credentials: "include", cache: "no-store" })
       .then((res) => res.json())
       .then((data) => {
         if (!mounted) return;
@@ -86,7 +89,7 @@ export function JobStoreProvider({ children }: { children: ReactNode }) {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [user?.id, authLoading]);
 
   const getJob = useCallback(
     (id: string) => jobs.find((j) => j.id === id),

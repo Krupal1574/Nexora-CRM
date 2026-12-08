@@ -9,32 +9,49 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const stage = searchParams.get("stage");
     const search = searchParams.get("search");
+    const limitParam = searchParams.get("limit");
+    const offsetParam = searchParams.get("offset");
+    const limit = limitParam ? Math.min(Math.max(1, Number(limitParam) || 5000), 10000) : null;
+    const offset = offsetParam ? Math.max(0, Number(offsetParam) || 0) : 0;
 
-    let sql = `SELECT * FROM "CrmLead" WHERE "organizationId" = $1`;
+    let whereSql = `WHERE "organizationId" = $1`;
     const params: any[] = [DEFAULT_ORG_ID];
 
     if (stage && stage !== "all") {
       params.push(stage);
-      sql += ` AND "stage" = $${params.length}`;
+      whereSql += ` AND "stage" = $${params.length}`;
     }
 
     if (search) {
       params.push(`%${search}%`);
-      sql += ` AND ("name" ILIKE $${params.length} OR "company" ILIKE $${params.length} OR "email" ILIKE $${params.length} OR "phone" ILIKE $${params.length} OR "technology" ILIKE $${params.length})`;
+      whereSql += ` AND ("name" ILIKE $${params.length} OR "company" ILIKE $${params.length} OR "email" ILIKE $${params.length} OR "phone" ILIKE $${params.length} OR "technology" ILIKE $${params.length})`;
     }
 
-    sql += ` ORDER BY "createdAt" DESC`;
+    let sql = `SELECT * FROM "CrmLead" ${whereSql} ORDER BY "createdAt" DESC`;
+    const queryParams = [...params];
+    if (limit !== null) {
+      queryParams.push(limit, offset);
+      sql += ` LIMIT $${queryParams.length - 1} OFFSET $${queryParams.length}`;
+    }
 
-    const [leads, noteRows] = await Promise.all([
-      query(sql, params),
-      query<{ id: string; recordId: string; content: string; author: string; createdAt: string }>(
-        `SELECT "id", "recordId", "content", "author", "createdAt"
-         FROM "CrmNote"
-         WHERE "organizationId" = $1 AND "recordType" = 'lead'
-         ORDER BY "createdAt" DESC`,
-        [DEFAULT_ORG_ID]
-      ).catch(() => []),
+    const [leads, countRows] = await Promise.all([
+      query(sql, queryParams),
+      limit !== null
+        ? query<{ total: number }>(`SELECT COUNT(*)::int AS total FROM "CrmLead" ${whereSql}`, params)
+        : Promise.resolve([]),
     ]);
+
+    const leadIds = leads.map((l: any) => l.id).filter(Boolean);
+    const noteRows =
+      leadIds.length > 0
+        ? await query<{ id: string; recordId: string; content: string; author: string; createdAt: string }>(
+            `SELECT "id", "recordId", "content", "author", "createdAt"
+             FROM "CrmNote"
+             WHERE "organizationId" = $1 AND "recordType" = 'lead' AND "recordId" = ANY($2::text[])
+             ORDER BY "createdAt" DESC`,
+            [DEFAULT_ORG_ID, leadIds]
+          ).catch(() => [])
+        : [];
 
     const notesByLead = new Map<string, { id: string; text: string; author: string; createdAt: string }[]>();
     for (const n of noteRows) {
@@ -52,7 +69,15 @@ export async function GET(req: NextRequest) {
       dbNotes: notesByLead.get(l.id) || [],
     }));
 
-    return NextResponse.json({ success: true, leads: enriched });
+    const total = limit !== null ? (countRows[0]?.total ?? enriched.length) : enriched.length;
+    const hasMore = limit !== null ? offset + enriched.length < total : false;
+
+    return NextResponse.json({
+      success: true,
+      leads: enriched,
+      total,
+      hasMore,
+    });
   } catch (err: any) {
     console.error("GET /api/crm/leads error:", err);
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });

@@ -5,10 +5,11 @@ import {
   useState,
   useCallback,
   useEffect,
+  useRef,
   type ReactNode,
 } from "react";
 import type { Lead } from "@/lib/crm/sample-data";
-import { SAMPLE_LEADS } from "@/lib/crm/sample-data";
+import { useAuth } from "@/lib/crm/auth-context";
 import type { BulkImportSummary, DuplicateStrategy } from "@/lib/crm/bulk-import";
 import type { DuplicateMatchOptions } from "@/lib/crm/duplicates";
 import type { NormalizedImportRow } from "@/lib/crm/import-utils";
@@ -99,44 +100,6 @@ function genId(prefix = "lead") {
   return `${prefix}_${Date.now()}_${rand}`;
 }
 
-function seedLeads(): CrmLead[] {
-  const now = new Date().toISOString();
-  return SAMPLE_LEADS.map((l, i) => ({
-    ...l,
-    id: `lead-seed-${i + 1}`,
-    company: l.company || l.accountRef || "Technology",
-    phone: l.phone || `+91 98765 ${40000 + i}`,
-    email: l.email || `${l.name.toLowerCase().replace(/ /g, ".")}@example.com`,
-    stage: (["New Lead", "Resume Lead", "Connected", "Cold E-mail", "Follow Up", "Qualified"] as LeadStage[])[i] ?? "New Lead",
-    date: l.date || new Date().toISOString().split("T")[0],
-    location: l.location || "USA",
-    visaStatus: l.visaStatus || "H1B",
-    experience: l.experience || "5 yrs",
-    leadType: l.leadType || "Cold Lead",
-    leadSource: l.leadSource || l.source || "Linkedin Resume",
-    leadPerson: l.leadPerson || "Yatri",
-    salesPerson: l.salesPerson || l.owner || "Support Admin",
-    technology: l.technology || "Computer science",
-    accountRef: l.accountRef || "",
-    remark: l.remark || "",
-    notes: l.remark ? [{ id: `note-seed-${i}`, text: l.remark, author: l.leadPerson || "Yatri", createdAt: now }] : [],
-    activities: [
-      {
-        id: `act-seed-${i}`,
-        type: "creation" as ActivityType,
-        title: "Lead sourced",
-        description: `${l.name} (${l.technology || "Candidate"}) sourced from ${l.leadSource || l.source} by ${l.leadPerson || "Yatri"}.`,
-        author: l.salesPerson || l.owner,
-        createdAt: now,
-      },
-    ],
-    profileUrls: l.linkedin ? [l.linkedin] : [],
-    tags: [l.technology, l.visaStatus, l.location].filter(Boolean) as string[],
-    createdAt: now,
-    updatedAt: now,
-  }));
-}
-
 function mapApiLead(l: any): CrmLead {
   const dbNotes: LeadNote[] = Array.isArray(l.dbNotes) ? l.dbNotes : [];
   const createdIso = typeof l.createdAt === "string" ? l.createdAt : new Date().toISOString();
@@ -189,6 +152,8 @@ function mapApiLead(l: any): CrmLead {
 interface LeadStoreContextType {
   leads: CrmLead[];
   isLoaded: boolean;
+  isSyncing: boolean;
+  lastSyncedAt: string | null;
   dbConnected: boolean;
   refreshLeads: () => Promise<void>;
   getLead: (id: string) => CrmLead | undefined;
@@ -217,30 +182,115 @@ export function useLeadStore() {
   return ctx;
 }
 
+const CHUNK_SIZE = 5000;
+const SYNC_INTERVAL_MS = 25000;
+const FOCUS_THROTTLE_MS = 12000;
+
 export function LeadStoreProvider({ children }: { children: ReactNode }) {
-  const [leads, setLeads] = useState<CrmLead[]>(seedLeads);
+  const { user, isLoading: authLoading } = useAuth();
+  const [leads, setLeads] = useState<CrmLead[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [dbConnected, setDbConnected] = useState(false);
+  const syncInFlightRef = useRef(false);
+  const lastSyncMsRef = useRef(0);
 
   const refreshLeads = useCallback(async () => {
+    if (!user) return;
+    if (syncInFlightRef.current) return;
+
+    syncInFlightRef.current = true;
+    setIsSyncing(true);
     try {
-      const res = await fetch("/api/crm/leads", { cache: "no-store" });
-      const data = await res.json();
-      if (data.success && Array.isArray(data.leads)) {
-        setLeads(data.leads.map(mapApiLead));
-        setDbConnected(true);
+      const accumulated: CrmLead[] = [];
+      let offset = 0;
+      let hasMore = true;
+
+      while (hasMore) {
+        const res = await fetch(`/api/crm/leads?limit=${CHUNK_SIZE}&offset=${offset}`, {
+          credentials: "include",
+          cache: "no-store",
+        });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        if (!data.success || !Array.isArray(data.leads)) {
+          throw new Error(data.error || "Invalid leads response");
+        }
+
+        const mappedChunk = data.leads.map(mapApiLead);
+        accumulated.push(...mappedChunk);
+
+        // Progressive first-chunk render so newest leads appear immediately
+        if (offset === 0 && data.hasMore) {
+          setLeads([...accumulated]);
+          setDbConnected(true);
+          setIsLoaded(true);
+        }
+
+        hasMore = Boolean(data.hasMore) && mappedChunk.length > 0;
+        offset += mappedChunk.length;
+
+        if (hasMore) {
+          await new Promise((r) => setTimeout(r, 40));
+        }
       }
+
+      setLeads(accumulated);
+      setDbConnected(true);
+      const nowIso = new Date().toISOString();
+      setLastSyncedAt(nowIso);
+      lastSyncMsRef.current = Date.now();
     } catch (err) {
-      console.warn("Could not load leads from API, using fallback:", err);
+      console.warn("Could not load leads from API:", err);
       setDbConnected(false);
     } finally {
       setIsLoaded(true);
+      setIsSyncing(false);
+      syncInFlightRef.current = false;
     }
-  }, []);
+  }, [user]);
 
+  // Initial load & reset when auth state changes
   useEffect(() => {
+    if (authLoading) return;
+    if (!user) {
+      setLeads([]);
+      setIsLoaded(false);
+      setDbConnected(false);
+      return;
+    }
     void refreshLeads();
-  }, [refreshLeads]);
+  }, [user?.id, authLoading, refreshLeads]);
+
+  // Delayed periodic background sync (every 25s when tab is visible) + throttled focus sync
+  useEffect(() => {
+    if (!user) return;
+
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void refreshLeads();
+      }
+    }, SYNC_INTERVAL_MS);
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastSyncMsRef.current >= FOCUS_THROTTLE_MS) {
+        void refreshLeads();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+    window.addEventListener("focus", handleVisibilityOrFocus);
+
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+    };
+  }, [user, refreshLeads]);
 
   const getLead = useCallback(
     (id: string) => leads.find((l) => l.id === id),
@@ -531,6 +581,8 @@ export function LeadStoreProvider({ children }: { children: ReactNode }) {
       value={{
         leads,
         isLoaded,
+        isSyncing,
+        lastSyncedAt,
         dbConnected,
         refreshLeads,
         getLead,

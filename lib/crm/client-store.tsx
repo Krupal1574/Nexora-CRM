@@ -10,6 +10,7 @@ import {
 } from "react";
 import type { Client } from "@/lib/crm/sample-data";
 import { SAMPLE_CLIENTS } from "@/lib/crm/sample-data";
+import { useAuth } from "@/lib/crm/auth-context";
 
 export interface CrmClient extends Client {
   id: string;
@@ -57,11 +58,13 @@ export function useClientStore() {
 }
 
 export function ClientStoreProvider({ children }: { children: ReactNode }) {
+  const { user, isLoading: authLoading } = useAuth();
   const [clients, setClients] = useState<CrmClient[]>(INITIAL_CLIENTS);
 
   useEffect(() => {
+    if (authLoading || !user) return;
     let mounted = true;
-    fetch("/api/crm/clients")
+    fetch("/api/crm/clients", { credentials: "include", cache: "no-store" })
       .then((res) => res.json())
       .then((data) => {
         if (!mounted) return;
@@ -92,7 +95,7 @@ export function ClientStoreProvider({ children }: { children: ReactNode }) {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [user?.id, authLoading]);
 
   const getClient = useCallback(
     (id: string) => clients.find((c) => c.id === id),

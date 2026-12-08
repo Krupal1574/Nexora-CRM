@@ -6,10 +6,12 @@ import {
   useState,
   useCallback,
   useEffect,
+  useRef,
   type ReactNode,
 } from "react";
 import type { Candidate } from "@/lib/crm/sample-data";
 import { SAMPLE_CANDIDATES, PIPELINE_STAGES } from "@/lib/crm/sample-data";
+import { useAuth } from "@/lib/crm/auth-context";
 import type { BulkImportSummary, DuplicateStrategy } from "@/lib/crm/bulk-import";
 import type { DuplicateMatchOptions } from "@/lib/crm/duplicates";
 import type { NormalizedImportRow } from "@/lib/crm/import-utils";
@@ -113,13 +115,18 @@ export function useCandidateStore() {
 }
 
 export function CandidateStoreProvider({ children }: { children: ReactNode }) {
+  const { user, isLoading: authLoading } = useAuth();
   const [candidates, setCandidates] = useState<CrmCandidate[]>(INITIAL_CANDIDATES);
   const [isLoaded, setIsLoaded] = useState(false);
   const [dbConnected, setDbConnected] = useState(false);
+  const syncInFlightRef = useRef(false);
 
   const refreshCandidates = useCallback(async () => {
+    if (!user || syncInFlightRef.current) return;
+    syncInFlightRef.current = true;
     try {
-      const res = await fetch("/api/crm/candidates", { cache: "no-store" });
+      const res = await fetch("/api/crm/candidates", { credentials: "include", cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       if (data.success && Array.isArray(data.candidates)) {
         const mapped: CrmCandidate[] = data.candidates.map((c: any) => ({
@@ -172,12 +179,25 @@ export function CandidateStoreProvider({ children }: { children: ReactNode }) {
       setDbConnected(false);
     } finally {
       setIsLoaded(true);
+      syncInFlightRef.current = false;
     }
-  }, []);
+  }, [user]);
 
   useEffect(() => {
+    if (authLoading) return;
+    if (!user) {
+      setIsLoaded(false);
+      setDbConnected(false);
+      return;
+    }
     void refreshCandidates();
-  }, [refreshCandidates]);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void refreshCandidates();
+      }
+    }, 25000);
+    return () => window.clearInterval(timer);
+  }, [user?.id, authLoading, refreshCandidates]);
 
   const getCandidate = useCallback(
     (id: string) => candidates.find((c) => c.id === id),

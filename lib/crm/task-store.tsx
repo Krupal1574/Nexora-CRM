@@ -10,6 +10,7 @@ import {
 } from "react";
 import type { Task } from "@/lib/crm/sample-data";
 import { SAMPLE_TASKS } from "@/lib/crm/sample-data";
+import { useAuth } from "@/lib/crm/auth-context";
 
 export type TaskPriority = "High" | "Med" | "Low";
 export type TaskCategory = "Task" | "Call" | "Interview" | "Meeting" | "Reminder";
@@ -126,11 +127,13 @@ export function useTaskStore() {
 }
 
 export function TaskStoreProvider({ children }: { children: ReactNode }) {
+  const { user, isLoading: authLoading } = useAuth();
   const [tasks, setTasks] = useState<CrmTask[]>(INITIAL_TASKS);
 
   useEffect(() => {
+    if (authLoading || !user) return;
     let mounted = true;
-    fetch("/api/crm/tasks")
+    fetch("/api/crm/tasks", { credentials: "include", cache: "no-store" })
       .then((res) => res.json())
       .then((data) => {
         if (!mounted) return;
@@ -158,7 +161,7 @@ export function TaskStoreProvider({ children }: { children: ReactNode }) {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [user?.id, authLoading]);
 
   const getTask = useCallback((id: string) => tasks.find((t) => t.id === id), [tasks]);
 

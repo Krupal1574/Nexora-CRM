@@ -373,11 +373,31 @@ export default function LeadsPage() {
       <div className="page-top">
         <div>
           <h1>Recruitment &amp; Staffing Leads</h1>
-          <p className="page-sub">
-            {store.leads.length} total prospect profiles across recruitment mandates.
+          <p className="page-sub" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <span>
+              {store.leads.length.toLocaleString()} total prospect profiles across recruitment mandates.
+            </span>
+            <span className={`pill ${store.dbConnected ? "ok" : ""}`} style={{ fontSize: 11 }}>
+              {store.isSyncing
+                ? "↻ Syncing…"
+                : store.lastSyncedAt
+                  ? `● Live Sync · ${new Date(store.lastSyncedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`
+                  : store.isLoaded
+                    ? "● Connected"
+                    : "Loading leads…"}
+            </span>
           </p>
         </div>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => void store.refreshLeads()}
+            disabled={store.isSyncing}
+            title="Sync latest leads from PostgreSQL"
+          >
+            {store.isSyncing ? "Syncing…" : "↻ Sync"}
+          </button>
           <Link href="/import" className="btn navy" style={{ textDecoration: "none" }}>
             ⇅ Import Leads CSV
           </Link>
