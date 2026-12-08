@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionFromRequest } from "@/lib/crm/auth-server";
+import { getVerifiedActiveSession, SESSION_COOKIE_NAME } from "@/lib/crm/auth-server";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const session = getSessionFromRequest(req);
+  const session = await getVerifiedActiveSession(req);
   if (!session) {
-    return NextResponse.json({ authenticated: false, user: null }, { status: 401 });
+    const res = NextResponse.json({ authenticated: false, user: null }, { status: 401 });
+    res.cookies.set(SESSION_COOKIE_NAME, "", { path: "/", maxAge: 0 });
+    return res;
   }
   return NextResponse.json({
     authenticated: true,

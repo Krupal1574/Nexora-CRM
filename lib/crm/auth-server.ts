@@ -2,17 +2,12 @@ import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import { DEFAULT_ORG_ID, ensureCrmSchema, query } from "@/lib/crm/db";
+import type { UserRole } from "@/lib/crm/roles";
+
+export type { UserRole };
 
 export const SESSION_COOKIE_NAME = "nexora_session";
 export const ALLOWED_DOMAINS = ["@nexorastaffingllp.com", "@nexorastafingllp.com"];
-
-export type UserRole =
-  | "Owner / Admin"
-  | "Senior Recruiter"
-  | "Account Manager"
-  | "Lead Sourcer"
-  | "Recruiter"
-  | "Viewer";
 
 export interface SessionUser {
   id: string;
@@ -122,19 +117,22 @@ export async function ensureDefaultUsers(): Promise<void> {
       const adminPassword = process.env.CRM_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD;
       const teamPassword = process.env.CRM_TEAM_PASSWORD;
 
-      // If users already exist, keep passwords synced with env vars when provided
+      // Only force-sync seed passwords from env when explicitly requested
+      // so password resets and role updates made via Team & Roles persist.
       if (userCount > 0) {
-        if (adminPassword) {
-          await query(
-            `UPDATE "CrmUser" SET "passwordHash" = $1, "isActive" = TRUE, "updatedAt" = CURRENT_TIMESTAMP WHERE LOWER("email") = ANY($2::text[])`,
-            [hashPassword(adminPassword), ["support@nexorastaffingllp.com", "connect@nexorastaffingllp.com"]]
-          );
-        }
-        if (teamPassword) {
-          await query(
-            `UPDATE "CrmUser" SET "passwordHash" = $1, "updatedAt" = CURRENT_TIMESTAMP WHERE LOWER("email") = ANY($2::text[])`,
-            [hashPassword(teamPassword), ["yatri@nexorastaffingllp.com", "priya@nexorastaffingllp.com", "rahul@nexorastaffingllp.com"]]
-          );
+        if (process.env.CRM_SYNC_ENV_PASSWORDS === "true") {
+          if (adminPassword) {
+            await query(
+              `UPDATE "CrmUser" SET "passwordHash" = $1, "isActive" = TRUE, "updatedAt" = CURRENT_TIMESTAMP WHERE LOWER("email") = ANY($2::text[])`,
+              [hashPassword(adminPassword), ["support@nexorastaffingllp.com", "connect@nexorastaffingllp.com"]]
+            );
+          }
+          if (teamPassword) {
+            await query(
+              `UPDATE "CrmUser" SET "passwordHash" = $1, "updatedAt" = CURRENT_TIMESTAMP WHERE LOWER("email") = ANY($2::text[])`,
+              [hashPassword(teamPassword), ["yatri@nexorastaffingllp.com", "priya@nexorastaffingllp.com", "rahul@nexorastaffingllp.com"]]
+            );
+          }
         }
         return;
       }
@@ -206,6 +204,40 @@ export async function ensureDefaultUsers(): Promise<void> {
 export function getSessionFromRequest(req: NextRequest): SessionUser | null {
   const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
   return verifySessionToken(token);
+}
+
+export async function getVerifiedActiveSession(req: NextRequest): Promise<SessionUser | null> {
+  const session = getSessionFromRequest(req);
+  if (!session) return null;
+
+  await ensureDefaultUsers();
+  const rows = await query<{
+    id: string;
+    name: string;
+    email: string;
+    role: UserRole;
+    avatarInitials: string;
+    isActive: boolean;
+  }>(
+    `SELECT "id", "name", "email", "role", "avatarInitials", "isActive"
+     FROM "CrmUser"
+     WHERE "id" = $1 AND "organizationId" = $2
+     LIMIT 1`,
+    [session.id, DEFAULT_ORG_ID]
+  );
+
+  const dbUser = rows[0];
+  if (!dbUser || !dbUser.isActive || isDeactivatedEmail(dbUser.email)) {
+    return null;
+  }
+
+  return {
+    ...session,
+    name: dbUser.name,
+    email: dbUser.email,
+    role: dbUser.role,
+    avatarInitials: dbUser.avatarInitials,
+  };
 }
 
 export async function getCurrentSession(): Promise<SessionUser | null> {

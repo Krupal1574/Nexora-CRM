@@ -22,7 +22,10 @@ export type SecurityEventType =
   | "SCREENSHOT_ATTEMPT"
   | "PRINT_ATTEMPT"
   | "LOGIN_SUCCESS"
-  | "LOGIN_FAILED";
+  | "LOGIN_FAILED"
+  | "TEAM_MEMBER_ADDED"
+  | "TEAM_ROLE_UPDATED"
+  | "TEAM_MEMBER_REMOVED";
 
 export interface SecurityAlertInput {
   eventType: SecurityEventType;
