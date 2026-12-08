@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { DEFAULT_ORG_ID, ensureCrmSchema, query } from "@/lib/crm/db";
+import { SECURITY_ALERT_RECIPIENTS } from "@/lib/crm/mailer";
 import { getLeadsWorkspaceStatus } from "@/lib/leads/workspace";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Non-sensitive database readiness and live record counts for the CRM workspace.
+ * Non-sensitive database readiness, integration status, and live record counts for the CRM workspace.
  */
 export async function GET() {
   const startedAt = Date.now();
@@ -19,6 +20,7 @@ export async function GET() {
       tasks: number;
       notes: number;
       sheet_sources: number;
+      emails_sent: number;
     }>(
       `
       SELECT
@@ -28,7 +30,8 @@ export async function GET() {
         (SELECT COUNT(*)::int FROM "CrmJob" WHERE "organizationId" = $1) AS jobs,
         (SELECT COUNT(*)::int FROM "CrmTask" WHERE "organizationId" = $1) AS tasks,
         (SELECT COUNT(*)::int FROM "CrmNote" WHERE "organizationId" = $1) AS notes,
-        (SELECT COUNT(*)::int FROM "CrmSheetSource" WHERE "organizationId" = $1) AS sheet_sources
+        (SELECT COUNT(*)::int FROM "CrmSheetSource" WHERE "organizationId" = $1) AS sheet_sources,
+        (SELECT COUNT(*)::int FROM "CrmSecurityEvent" WHERE "organizationId" = $1 AND "emailSent" = TRUE) AS emails_sent
       `,
       [DEFAULT_ORG_ID]
     );
@@ -41,7 +44,13 @@ export async function GET() {
       tasks: 0,
       notes: 0,
       sheet_sources: 0,
+      emails_sent: 0,
     };
+
+    const hasResend = Boolean(process.env.RESEND_API_KEY);
+    const hasSmtp = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+    const hasGemini = Boolean(process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY);
+    const hasGroq = Boolean(process.env.GROQ_API_KEY);
 
     return NextResponse.json({
       service: "nexora-crm",
@@ -49,6 +58,32 @@ export async function GET() {
       provider: "PostgreSQL (Neon)",
       latencyMs: Date.now() - startedAt,
       counts,
+      integrations: {
+        database: {
+          enabled: true,
+          provider: "PostgreSQL (Neon)",
+        },
+        googleSheets: {
+          enabled: true,
+          savedSources: counts.sheet_sources,
+          hasApiKey: Boolean(process.env.GOOGLE_SHEETS_API_KEY),
+        },
+        email: {
+          enabled: hasResend || hasSmtp,
+          provider: hasResend ? "Resend API" : hasSmtp ? "SMTP" : "Not configured",
+          recipientCount: SECURITY_ALERT_RECIPIENTS.length,
+          sentCount: counts.emails_sent,
+        },
+        calendar: {
+          enabled: true,
+          provider: "iCalendar (.ics) & Google Calendar",
+          scheduledTasks: counts.tasks,
+        },
+        resumeParsing: {
+          enabled: hasGemini || hasGroq,
+          provider: hasGemini ? "Gemini AI + Regex" : hasGroq ? "Groq AI + Regex" : "Regex Extractor",
+        },
+      },
       crm: getLeadsWorkspaceStatus(),
     });
   } catch (err: any) {

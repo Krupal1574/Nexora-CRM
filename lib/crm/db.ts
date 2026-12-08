@@ -126,6 +126,18 @@ export async function ensureCrmSchema(): Promise<void> {
             "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
           );
 
+          CREATE TABLE IF NOT EXISTS "CrmWorkspaceSetting" (
+            "organizationId" TEXT PRIMARY KEY,
+            "workspaceName" TEXT NOT NULL DEFAULT 'Nexora Recruitment',
+            "timezone" TEXT NOT NULL DEFAULT 'Asia/Kolkata (IST)',
+            "alertEmail" TEXT NOT NULL DEFAULT 'support@nexorastaffingllp.com',
+            "emailNotificationsEnabled" BOOLEAN NOT NULL DEFAULT TRUE,
+            "calendarSyncEnabled" BOOLEAN NOT NULL DEFAULT TRUE,
+            "resumeParserEnabled" BOOLEAN NOT NULL DEFAULT TRUE,
+            "updatedBy" TEXT NOT NULL DEFAULT 'Support Admin',
+            "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+          );
+
           CREATE INDEX IF NOT EXISTS "CrmLead_org_created_idx"
             ON "CrmLead" ("organizationId", "createdAt" DESC);
           CREATE INDEX IF NOT EXISTS "CrmNote_org_record_idx"

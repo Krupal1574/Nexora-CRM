@@ -143,6 +143,17 @@ export default function TasksPage() {
               📅 Schedule
             </button>
           </div>
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => {
+              window.location.href = "/api/crm/integrations/calendar";
+              show("Downloading CRM calendar (.ics)...");
+            }}
+            title="Sync pending tasks & interviews to Google Calendar / Outlook / Apple Calendar"
+          >
+            ⬇ Export .ics
+          </button>
           <button className="btn" onClick={() => setShowCreate(true)}>
             + Schedule Activity
           </button>

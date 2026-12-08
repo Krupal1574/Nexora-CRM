@@ -25,7 +25,8 @@ export type SecurityEventType =
   | "LOGIN_FAILED"
   | "TEAM_MEMBER_ADDED"
   | "TEAM_ROLE_UPDATED"
-  | "TEAM_MEMBER_REMOVED";
+  | "TEAM_MEMBER_REMOVED"
+  | "INTEGRATION_TEST";
 
 export interface SecurityAlertInput {
   eventType: SecurityEventType;

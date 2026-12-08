@@ -8,6 +8,7 @@ import { useToast } from "@/lib/crm/toast-context";
 import { PIPELINE_STAGES, getInitials, getPillClass } from "@/lib/crm/sample-data";
 import { Modal, useConfirm } from "@/components/ui";
 import { useAuth } from "@/lib/crm/auth-context";
+import { ResumeParserModal } from "@/components/resume-parser-modal";
 
 export default function CandidatesPage() {
   const store = useCandidateStore();
@@ -19,6 +20,7 @@ export default function CandidatesPage() {
   const [filterStage, setFilterStage] = useState<string>("All");
   const [filterLocation, setFilterLocation] = useState<string>("All");
   const [showCreate, setShowCreate] = useState(false);
+  const [showResumeParser, setShowResumeParser] = useState(false);
 
   // New Candidate Form State
   const [form, setForm] = useState({
@@ -158,7 +160,10 @@ export default function CandidatesPage() {
             {store.candidates.length} total talent profiles across recruitment workflows.
           </p>
         </div>
-        <div style={{ display: "flex", gap: "8px" }}>
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+          <button className="btn ghost" type="button" onClick={() => setShowResumeParser(true)}>
+            ✦ Parse Resume
+          </button>
           <Link href="/import" className="btn navy" style={{ textDecoration: "none" }}>
             ⇅ Import / Export
           </Link>
@@ -435,6 +440,7 @@ export default function CandidatesPage() {
       </Modal>
 
       <ConfirmDialog />
+      <ResumeParserModal open={showResumeParser} onClose={() => setShowResumeParser(false)} />
     </CrmShell>
   );
 }
