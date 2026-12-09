@@ -3,6 +3,7 @@ import { getVerifiedActiveSession } from "@/lib/crm/auth-server";
 import {
   exchangeCodeForGoogleTokens,
   fetchGoogleUserProfile,
+  resolveGoogleRedirectUri,
   saveGoogleOAuthConnection,
   verifyOAuthState,
 } from "@/lib/crm/google-oauth";
@@ -43,7 +44,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.redirect(redirectTarget);
     }
 
-    const redirectUri = `${req.nextUrl.origin}/api/crm/integrations/google/callback`;
+    const redirectUri = resolveGoogleRedirectUri(req);
     const tokens = await exchangeCodeForGoogleTokens({ code, redirectUri });
     const profile = await fetchGoogleUserProfile(tokens.access_token);
 

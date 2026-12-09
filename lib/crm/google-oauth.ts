@@ -15,6 +15,29 @@ export const GOOGLE_SHEETS_SCOPES = [
   "https://www.googleapis.com/auth/drive.readonly",
 ];
 
+/**
+ * Resolves the exact OAuth callback URI so reverse proxies (Vercel, Nginx, Cloudflare)
+ * and explicit GOOGLE_REDIRECT_URI overrides match Google Cloud Console's Authorized Redirect URIs.
+ */
+export function resolveGoogleRedirectUri(req: {
+  headers: { get(name: string): string | null };
+  nextUrl: { origin: string };
+}): string {
+  const explicit = process.env.GOOGLE_REDIRECT_URI?.trim();
+  if (explicit) return explicit;
+
+  const forwardedHost = req.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const host = forwardedHost || req.headers.get("host")?.split(",")[0]?.trim();
+  if (host) {
+    const isLocal = host.startsWith("localhost") || host.startsWith("127.0.0.1");
+    const forwardedProto = req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+    const proto = forwardedProto || (isLocal ? "http" : "https");
+    return `${proto}://${host}/api/crm/integrations/google/callback`;
+  }
+
+  return `${req.nextUrl.origin}/api/crm/integrations/google/callback`;
+}
+
 function getEncryptionKey(): Buffer {
   const secret =
     process.env.NEXTAUTH_SECRET ||

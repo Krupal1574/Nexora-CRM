@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getVerifiedActiveSession } from "@/lib/crm/auth-server";
-import { buildGoogleConsentUrl, signOAuthState } from "@/lib/crm/google-oauth";
+import { buildGoogleConsentUrl, resolveGoogleRedirectUri, signOAuthState } from "@/lib/crm/google-oauth";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
       nonce,
     });
 
-    const redirectUri = `${req.nextUrl.origin}/api/crm/integrations/google/callback`;
+    const redirectUri = resolveGoogleRedirectUri(req);
     const consentUrl = buildGoogleConsentUrl({ redirectUri, state });
 
     const res = NextResponse.redirect(consentUrl);
