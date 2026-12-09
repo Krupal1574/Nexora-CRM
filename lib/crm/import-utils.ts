@@ -42,7 +42,12 @@ export type TargetFieldKey =
   | "technology"
   | "accountRef"
   | "remark"
-  | "stage";
+  | "stage"
+  | "externalId"
+  | "observers"
+  | "createdBy"
+  | "modifiedBy"
+  | "lastContactAt";
 
 export const TARGET_FIELD_OPTIONS: { key: TargetFieldKey; label: string }[] = [
   { key: "ignore", label: "— Ignore column —" },
@@ -64,6 +69,11 @@ export const TARGET_FIELD_OPTIONS: { key: TargetFieldKey; label: string }[] = [
   { key: "accountRef", label: "Account Ref / Client" },
   { key: "date", label: "Date / Created" },
   { key: "remark", label: "Remark / Notes / Comment" },
+  { key: "externalId", label: "External ID (Bitrix / Sheet ID)" },
+  { key: "observers", label: "Observers" },
+  { key: "createdBy", label: "Created By" },
+  { key: "modifiedBy", label: "Modified By" },
+  { key: "lastContactAt", label: "Last Contact" },
 ];
 
 export interface NormalizedImportRow {
@@ -85,6 +95,12 @@ export interface NormalizedImportRow {
   remark: string;
   stage: ValidLeadStage;
   company: string;
+  externalId?: string;
+  observers?: string;
+  createdBy?: string;
+  modifiedBy?: string;
+  lastContactAt?: string;
+  extraData?: Record<string, string>;
 }
 
 export interface ParsedSpreadsheet {
@@ -230,6 +246,13 @@ const FLEXIBLE_HEADERS: Record<string, TargetFieldKey> = {
   "lead stage": "stage",
   "pipeline stage": "stage",
   status: "stage",
+
+  id: "externalId",
+  "lead id": "externalId",
+  observers: "observers",
+  "created by": "createdBy",
+  "modified by": "modifiedBy",
+  "last contact": "lastContactAt",
 };
 
 export function detectDelimiter(text: string): string {
@@ -489,12 +512,26 @@ export function matchLeadStage(raw: string): ValidLeadStage {
 export function normalizeMappedRows(
   dataRows: string[][],
   columnMap: Record<number, TargetFieldKey>,
-  defaultSource = "Spreadsheet Import"
+  defaultSource = "Spreadsheet Import",
+  headers?: string[]
 ): NormalizedImportRow[] {
   const results: NormalizedImportRow[] = [];
 
   dataRows.forEach((cells, idx) => {
     const raw: Partial<Record<TargetFieldKey, string>> = {};
+    const extraData: Record<string, string> = {};
+
+    if (headers && headers.length > 0) {
+      headers.forEach((h, colIdx) => {
+        const key = (h ?? "").trim();
+        const val = (cells[colIdx] ?? "").trim();
+        if (key && val) {
+          extraData[key] = extraData[key] && extraData[key] !== val
+            ? `${extraData[key]}; ${val}`
+            : val;
+        }
+      });
+    }
 
     Object.entries(columnMap).forEach(([colIdxStr, fieldKey]) => {
       if (fieldKey === "ignore") return;
@@ -510,15 +547,28 @@ export function normalizeMappedRows(
       }
     });
 
-    const fullName =
+    // If LinkedIn is empty, extract from "Other Contact" when it contains a LinkedIn URL
+    if (!raw.linkedin && extraData["Other Contact"]) {
+      const otherContact = extraData["Other Contact"];
+      if (/linkedin\.com/i.test(otherContact)) {
+        raw.linkedin = otherContact.trim();
+      }
+    }
+
+    const rawName =
       raw.name ||
       [raw.firstName, raw.lastName].filter(Boolean).join(" ").trim();
+    const fullName = rawName.replace(/\s*\/\s*$/, "").trim();
 
     if (!fullName) return;
 
     const leadSource = raw.leadSource || defaultSource;
     const accountRef = raw.accountRef || "";
     const technology = raw.technology || "";
+    const cleanedRemark = (raw.remark || "")
+      .replace(/\[\/?p\]/gi, " ")
+      .replace(/\s+/g, " ")
+      .trim();
 
     results.push({
       rowIndex: idx + 2,
@@ -532,13 +582,19 @@ export function normalizeMappedRows(
       experience: raw.experience || "",
       leadType: raw.leadType || "Cold Lead",
       leadSource,
-      leadPerson: raw.leadPerson || "Yatri",
+      leadPerson: raw.leadPerson || raw.createdBy || "Yatri",
       salesPerson: raw.salesPerson || "Support Admin",
       technology,
       accountRef,
-      remark: raw.remark || "",
+      remark: cleanedRemark,
       stage: matchLeadStage(raw.stage || ""),
       company: accountRef || technology || "Independent Candidate",
+      externalId: raw.externalId || "",
+      observers: raw.observers || "",
+      createdBy: raw.createdBy || "",
+      modifiedBy: raw.modifiedBy || "",
+      lastContactAt: raw.lastContactAt ? parseImportDate(raw.lastContactAt) : "",
+      extraData: Object.keys(extraData).length > 0 ? extraData : undefined,
     });
   });
 

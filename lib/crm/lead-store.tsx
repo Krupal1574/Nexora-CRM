@@ -27,6 +27,12 @@ export interface CrmLead extends Lead {
   createdAt: string;
   updatedAt: string;
   convertedTo?: { type: string; id: string }[];
+  externalId?: string;
+  observers?: string;
+  createdBy?: string;
+  modifiedBy?: string;
+  lastContactAt?: string;
+  extraData?: Record<string, string>;
 }
 
 export type LeadStage =
@@ -145,6 +151,12 @@ function mapApiLead(l: any): CrmLead {
     tags: [l.technology, l.visaStatus, l.location].filter(Boolean) as string[],
     createdAt: createdIso,
     updatedAt: updatedIso,
+    externalId: l.externalId || "",
+    observers: l.observers || "",
+    createdBy: l.createdBy || "",
+    modifiedBy: l.modifiedBy || "",
+    lastContactAt: l.lastContactAt || "",
+    extraData: l.extraData && typeof l.extraData === "object" ? l.extraData : undefined,
   };
 }
 
@@ -167,6 +179,7 @@ interface LeadStoreContextType {
   }) => Promise<BulkImportSummary>;
   updateLead: (id: string, patch: Partial<CrmLead>) => void;
   deleteLead: (id: string) => void;
+  bulkDeleteLeads: (ids: string[]) => Promise<number>;
   duplicateLead: (id: string) => CrmLead | undefined;
   changeStage: (id: string, stage: LeadStage, actor: string) => void;
   addNote: (id: string, text: string, author: string) => void;
@@ -413,6 +426,24 @@ export function LeadStoreProvider({ children }: { children: ReactNode }) {
     }).catch((err) => console.error("Error deleting lead in DB:", err));
   }, []);
 
+  const bulkDeleteLeads = useCallback(async (ids: string[]): Promise<number> => {
+    if (!ids.length) return 0;
+    const idSet = new Set(ids);
+    setLeads((prev) => prev.filter((l) => !idSet.has(l.id)));
+
+    const res = await fetch("/api/crm/leads", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ ids }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.success) {
+      throw new Error(data?.error || "Bulk delete failed");
+    }
+    return Number(data.deletedCount ?? ids.length);
+  }, []);
+
   const duplicateLead = useCallback(
     (id: string) => {
       const original = leads.find((l) => l.id === id);
@@ -590,6 +621,7 @@ export function LeadStoreProvider({ children }: { children: ReactNode }) {
         bulkImportLeads,
         updateLead,
         deleteLead,
+        bulkDeleteLeads,
         duplicateLead,
         changeStage,
         addNote,

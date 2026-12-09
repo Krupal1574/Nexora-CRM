@@ -206,6 +206,12 @@ export async function ensureCrmSchema(): Promise<void> {
           ALTER TABLE "CrmLead" ADD COLUMN IF NOT EXISTS "normalizedEmail" TEXT;
           ALTER TABLE "CrmLead" ADD COLUMN IF NOT EXISTS "normalizedPhone" TEXT;
           ALTER TABLE "CrmLead" ADD COLUMN IF NOT EXISTS "normalizedLinkedin" TEXT;
+          ALTER TABLE "CrmLead" ADD COLUMN IF NOT EXISTS "externalId" TEXT;
+          ALTER TABLE "CrmLead" ADD COLUMN IF NOT EXISTS "observers" TEXT;
+          ALTER TABLE "CrmLead" ADD COLUMN IF NOT EXISTS "createdBy" TEXT;
+          ALTER TABLE "CrmLead" ADD COLUMN IF NOT EXISTS "modifiedBy" TEXT;
+          ALTER TABLE "CrmLead" ADD COLUMN IF NOT EXISTS "lastContactAt" TEXT;
+          ALTER TABLE "CrmLead" ADD COLUMN IF NOT EXISTS "extraData" JSONB DEFAULT '{}'::jsonb;
           CREATE UNIQUE INDEX IF NOT EXISTS "CrmLead_org_norm_email_uq"
             ON "CrmLead" ("organizationId", "normalizedEmail")
             WHERE "normalizedEmail" IS NOT NULL AND "normalizedEmail" <> '';

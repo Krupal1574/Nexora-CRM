@@ -307,6 +307,10 @@ export default function LeadDetailPage() {
             <FieldRow label="Sales Person (Owner)"><span className="av" style={{ width: 22, height: 22, fontSize: 10 }}>{getInitials(lead.salesPerson || lead.owner)}</span> {lead.salesPerson || lead.owner}</FieldRow>
             {lead.accountRef && <FieldRow label="Account Ref">{lead.accountRef}</FieldRow>}
             <FieldRow label="Stage"><span className={`pill ${getPillClass(lead.stage)}`}>{lead.stage}</span></FieldRow>
+            {lead.externalId && <FieldRow label="External ID">{lead.externalId}</FieldRow>}
+            {lead.observers && <FieldRow label="Observers">{lead.observers}</FieldRow>}
+            {lead.createdBy && <FieldRow label="Created By">{lead.createdBy}</FieldRow>}
+            {lead.lastContactAt && <FieldRow label="Last Contact">{lead.lastContactAt}</FieldRow>}
             {lead.remark && <FieldRow label="Remark">{lead.remark}</FieldRow>}
             {lead.tags.length > 0 && (
               <FieldRow label="Tags">
@@ -315,12 +319,15 @@ export default function LeadDetailPage() {
             )}
           </div>
 
-          {/* Tabs: timeline / notes / activities */}
+          {/* Tabs: timeline / notes / activities / sheet */}
           <TabGroup
             tabs={[
               { id: "timeline", label: "Timeline" },
               { id: "notes", label: `Notes (${lead.notes.length})` },
               { id: "activity", label: "Add Activity" },
+              ...(lead.extraData && Object.keys(lead.extraData).length > 0
+                ? [{ id: "sheet", label: `All Sheet Fields (${Object.keys(lead.extraData).length})` }]
+                : []),
             ]}
             active={tab}
             onChange={setTab}
@@ -404,6 +411,17 @@ export default function LeadDetailPage() {
                 style={{ marginBottom: 10 }}
               />
               <button className="btn" onClick={handleAddActivity}>Add {ACTIVITY_TYPES.find((a) => a.id === actType)?.label}</button>
+            </div>
+          )}
+
+          {tab === "sheet" && lead.extraData && (
+            <div className="card">
+              <b>All Imported Sheet Fields</b>
+              <div style={{ marginTop: 12 }}>
+                {Object.entries(lead.extraData).map(([k, v]) => (
+                  <FieldRow key={k} label={k}>{String(v)}</FieldRow>
+                ))}
+              </div>
             </div>
           )}
         </div>

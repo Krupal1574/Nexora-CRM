@@ -266,7 +266,7 @@ export default function ImportExportPage() {
 
   const normalizedRows: NormalizedImportRow[] = useMemo(() => {
     if (!parsedSheet) return [];
-    return normalizeMappedRows(parsedSheet.dataRows, columnMap, fileName || "Spreadsheet Import");
+    return normalizeMappedRows(parsedSheet.dataRows, columnMap, fileName || "Spreadsheet Import", parsedSheet.headers);
   }, [parsedSheet, columnMap, fileName]);
 
   const existingRecordsForDedupe: DedupeComparableRecord[] = useMemo(() => {

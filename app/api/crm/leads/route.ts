@@ -179,3 +179,44 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
   }
 }
+
+export async function DELETE(req: NextRequest) {
+  try {
+    await ensureCrmSchema();
+    const body = await req.json().catch(() => ({}));
+    const rawIds: unknown = body?.ids;
+    if (!Array.isArray(rawIds) || rawIds.length === 0) {
+      return NextResponse.json(
+        { success: false, error: "ids array is required for bulk delete" },
+        { status: 400 }
+      );
+    }
+
+    const ids = Array.from(
+      new Set(rawIds.filter((id): id is string => typeof id === "string" && id.trim().length > 0))
+    );
+    if (ids.length === 0) {
+      return NextResponse.json({ success: false, error: "No valid lead IDs provided" }, { status: 400 });
+    }
+
+    let deletedCount = 0;
+    const CHUNK = 5000;
+    for (let i = 0; i < ids.length; i += CHUNK) {
+      const slice = ids.slice(i, i + CHUNK);
+      await query(
+        `DELETE FROM "CrmNote" WHERE "organizationId" = $1 AND "recordType" = 'lead' AND "recordId" = ANY($2::text[])`,
+        [DEFAULT_ORG_ID, slice]
+      ).catch(() => {});
+      const res = await query<{ id: string }>(
+        `DELETE FROM "CrmLead" WHERE "organizationId" = $1 AND "id" = ANY($2::text[]) RETURNING "id"`,
+        [DEFAULT_ORG_ID, slice]
+      );
+      deletedCount += res.length;
+    }
+
+    return NextResponse.json({ success: true, deletedCount });
+  } catch (err: any) {
+    console.error("DELETE /api/crm/leads error:", err);
+    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+  }
+}

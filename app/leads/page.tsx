@@ -26,22 +26,96 @@ function getVisaBadgeClass(visa?: string) {
   return "visa-badge";
 }
 
+function doesLeadMatchUser(lead: CrmLead, userName?: string): boolean {
+  if (!userName) return false;
+  const target = userName.trim().toLowerCase().replace(/\./g, "");
+  if (!target) return false;
+  const targetParts = target.split(/\s+/).filter(Boolean);
+  const targetFirst = targetParts[0] || "";
+  const targetKey = targetParts.length >= 2 ? `${targetParts[0]} ${targetParts[targetParts.length - 1][0]}` : "";
+
+  const candidates = [lead.salesPerson, lead.owner, lead.leadPerson]
+    .map((v) => (v || "").trim().toLowerCase().replace(/\./g, ""))
+    .filter(Boolean);
+
+  return candidates.some((cand) => {
+    if (cand === target) return true;
+    const candParts = cand.split(/\s+/).filter(Boolean);
+    const candFirst = candParts[0] || "";
+    const candKey = candParts.length >= 2 ? `${candParts[0]} ${candParts[candParts.length - 1][0]}` : "";
+    if (targetKey && candKey && targetKey === candKey) return true;
+    if (targetFirst && candFirst && targetFirst === candFirst && (targetParts.length === 1 || candParts.length === 1)) {
+      return true;
+    }
+    return false;
+  });
+}
+
 export default function LeadsPage() {
   const store = useLeadStore();
   const { show } = useToast();
   const { confirm, ConfirmDialog } = useConfirm();
-  const { isAdmin } = useAuth();
+  const { user, isAdmin } = useAuth();
+  const [teamNames, setTeamNames] = useState<string[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/crm/team", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!active || !data?.users) return;
+        const names = (data.users as Array<{ name?: string; status?: string }>)
+          .filter((u) => u.name && u.status !== "Disabled")
+          .map((u) => u.name!.trim());
+        setTeamNames(names);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const leadPersonOptions = useMemo(() => {
+    const set = new Set<string>([...LEAD_PERSONS, ...teamNames]);
+    store.leads.forEach((l) => {
+      if (l.leadPerson?.trim()) set.add(l.leadPerson.trim());
+    });
+    return Array.from(set);
+  }, [teamNames, store.leads]);
+
+  const salesPersonOptions = useMemo(() => {
+    const set = new Set<string>([...SALES_PERSONS, ...teamNames]);
+    store.leads.forEach((l) => {
+      if (l.salesPerson?.trim()) set.add(l.salesPerson.trim());
+      if (l.owner?.trim()) set.add(l.owner.trim());
+    });
+    return Array.from(set);
+  }, [teamNames, store.leads]);
 
   const [view, setView] = useState<ViewMode>("list");
+  const [viewScope, setViewScope] = useState<"mine" | "all">("all");
+  const [scopeInitialized, setScopeInitialized] = useState(false);
   const [search, setSearch] = useState("");
   const [filterStage, setFilterStage] = useState<string>("All");
   const [filterLeadType, setFilterLeadType] = useState<string>("All");
   const [filterLocation, setFilterLocation] = useState<string>("All");
+  const [filterSalesPerson, setFilterSalesPerson] = useState<string>("All");
+  const [filterLeadPerson, setFilterLeadPerson] = useState<string>("All");
+  const [filterLeadSource, setFilterLeadSource] = useState<string>("All");
+  const [filterVisaStatus, setFilterVisaStatus] = useState<string>("All");
   const [sortBy, setSortBy] = useState<"date" | "name" | "technology">("date");
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [isBulkDeleting, setIsBulkDeleting] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
   const [kanbanLimits, setKanbanLimits] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    if (!scopeInitialized && user) {
+      setViewScope(isAdmin ? "all" : "mine");
+      setScopeInitialized(true);
+    }
+  }, [user, isAdmin, scopeInitialized]);
 
   // Table horizontal slide-bar controller
   const tableContainerRef = useRef<HTMLDivElement>(null);
@@ -92,20 +166,35 @@ export default function LeadsPage() {
     stage: "New Lead" as LeadStage,
   });
 
-  // Extract locations & stage counts in one pass
-  const { locations, stageCounts } = useMemo(() => {
+  // Extract locations, sources, visa statuses, stage counts & user-assigned count in one pass
+  const { locations, leadSources, visaStatuses, stageCounts, myAssignedCount } = useMemo(() => {
     const locs = new Set<string>();
+    const srcs = new Set<string>();
+    const visas = new Set<string>();
     const counts: Record<string, number> = {};
+    let mineCount = 0;
     for (const l of store.leads) {
       if (l.location) locs.add(l.location);
+      if (l.leadSource || l.source) srcs.add((l.leadSource || l.source || "").trim());
+      if (l.visaStatus) visas.add(l.visaStatus.trim());
       counts[l.stage] = (counts[l.stage] || 0) + 1;
+      if (user?.name && doesLeadMatchUser(l, user.name)) mineCount++;
     }
-    return { locations: Array.from(locs), stageCounts: counts };
-  }, [store.leads]);
+    return {
+      locations: Array.from(locs).sort(),
+      leadSources: Array.from(srcs).filter(Boolean).sort(),
+      visaStatuses: Array.from(visas).filter(Boolean).sort(),
+      stageCounts: counts,
+      myAssignedCount: mineCount,
+    };
+  }, [store.leads, user?.name]);
 
   // Filtered & sorted leads
   const filtered = useMemo(() => {
     let list = store.leads;
+    if (viewScope === "mine" && user?.name) {
+      list = list.filter((l) => doesLeadMatchUser(l, user.name));
+    }
     if (search.trim()) {
       const q = search.toLowerCase();
       list = list.filter(
@@ -115,23 +204,62 @@ export default function LeadsPage() {
           (l.email && l.email.toLowerCase().includes(q)) ||
           (l.phone && l.phone.toLowerCase().includes(q)) ||
           (l.location && l.location.toLowerCase().includes(q)) ||
-          (l.accountRef && l.accountRef.toLowerCase().includes(q))
+          (l.accountRef && l.accountRef.toLowerCase().includes(q)) ||
+          (l.salesPerson && l.salesPerson.toLowerCase().includes(q)) ||
+          (l.leadPerson && l.leadPerson.toLowerCase().includes(q))
       );
     }
     if (filterStage !== "All") list = list.filter((l) => l.stage === filterStage);
     if (filterLeadType !== "All") list = list.filter((l) => l.leadType === filterLeadType);
     if (filterLocation !== "All") list = list.filter((l) => l.location === filterLocation);
+    if (filterSalesPerson !== "All") {
+      list = list.filter((l) => (l.salesPerson || l.owner || "") === filterSalesPerson);
+    }
+    if (filterLeadPerson !== "All") {
+      list = list.filter((l) => (l.leadPerson || "") === filterLeadPerson);
+    }
+    if (filterLeadSource !== "All") {
+      list = list.filter((l) => (l.leadSource || l.source || "") === filterLeadSource);
+    }
+    if (filterVisaStatus !== "All") {
+      list = list.filter((l) => (l.visaStatus || "") === filterVisaStatus);
+    }
 
     return [...list].sort((a, b) => {
       if (sortBy === "name") return a.name.localeCompare(b.name);
       if (sortBy === "technology") return (a.technology || "").localeCompare(b.technology || "");
       return (b.date || b.createdAt).localeCompare(a.date || a.createdAt);
     });
-  }, [store.leads, search, filterStage, filterLeadType, filterLocation, sortBy]);
+  }, [
+    store.leads,
+    viewScope,
+    user?.name,
+    search,
+    filterStage,
+    filterLeadType,
+    filterLocation,
+    filterSalesPerson,
+    filterLeadPerson,
+    filterLeadSource,
+    filterVisaStatus,
+    sortBy,
+  ]);
 
   useEffect(() => {
     setPage(1);
-  }, [search, filterStage, filterLeadType, filterLocation, sortBy, pageSize]);
+  }, [
+    viewScope,
+    search,
+    filterStage,
+    filterLeadType,
+    filterLocation,
+    filterSalesPerson,
+    filterLeadPerson,
+    filterLeadSource,
+    filterVisaStatus,
+    sortBy,
+    pageSize,
+  ]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -273,12 +401,20 @@ export default function LeadsPage() {
   };
 
   const handleBulkDelete = async () => {
-    if (selected.size === 0) return;
-    const ok = await confirm(`Delete ${selected.size} selected lead(s)? This cannot be undone.`);
+    if (selected.size === 0 || isBulkDeleting) return;
+    const ids = Array.from(selected);
+    const ok = await confirm(`Delete ${ids.length.toLocaleString()} selected lead(s)? This cannot be undone.`);
     if (!ok) return;
-    selected.forEach((id) => store.deleteLead(id));
-    setSelected(new Set());
-    show(`${selected.size} lead(s) deleted.`);
+    setIsBulkDeleting(true);
+    try {
+      const deletedCount = await store.bulkDeleteLeads(ids);
+      setSelected(new Set());
+      show(`${deletedCount.toLocaleString()} lead(s) permanently deleted.`);
+    } catch (err: any) {
+      show(err?.message || "Failed to bulk delete leads.");
+    } finally {
+      setIsBulkDeleting(false);
+    }
   };
 
   const handleDuplicate = (lead: CrmLead) => {
@@ -407,19 +543,103 @@ export default function LeadsPage() {
         </div>
       </div>
 
+      {/* Person Scope Bar: Differentiate My Assigned Leads vs All Team Leads */}
+      <div
+        style={{
+          display: "flex",
+          gap: 8,
+          alignItems: "center",
+          flexWrap: "wrap",
+          marginBottom: 10,
+        }}
+      >
+        <div className="view-toggle">
+          <button
+            className={viewScope === "mine" ? "active" : ""}
+            onClick={() => setViewScope("mine")}
+            title="Show only leads assigned to you (as Sales Owner or Sourcer)"
+          >
+            👤 My Assigned ({myAssignedCount.toLocaleString()})
+          </button>
+          <button
+            className={viewScope === "all" ? "active" : ""}
+            onClick={() => setViewScope("all")}
+            title="Show all team leads"
+          >
+            🌐 All Leads ({store.leads.length.toLocaleString()})
+          </button>
+        </div>
+        {(filterStage !== "All" ||
+          filterLeadType !== "All" ||
+          filterLocation !== "All" ||
+          filterSalesPerson !== "All" ||
+          filterLeadPerson !== "All" ||
+          filterLeadSource !== "All" ||
+          filterVisaStatus !== "All" ||
+          search.trim() !== "") && (
+          <button
+            className="btn ghost"
+            onClick={() => {
+              setSearch("");
+              setFilterStage("All");
+              setFilterLeadType("All");
+              setFilterLocation("All");
+              setFilterSalesPerson("All");
+              setFilterLeadPerson("All");
+              setFilterLeadSource("All");
+              setFilterVisaStatus("All");
+            }}
+          >
+            ✕ Clear Filters ({filtered.length.toLocaleString()} shown)
+          </button>
+        )}
+      </div>
+
       {/* Toolbar */}
       <div className="tools">
         <input
-          placeholder="Search name, technology, phone, email, location…"
+          placeholder="Search name, tech, phone, email, owner, location…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          style={{ width: "auto", minWidth: 260 }}
+          style={{ width: "auto", minWidth: 250 }}
         />
         <select value={filterStage} onChange={(e) => setFilterStage(e.target.value)}>
           <option value="All">All stages ({store.leads.length})</option>
           {LEAD_STAGES.map((s) => (
             <option key={s} value={s}>
               {s} ({stageCounts[s] || 0})
+            </option>
+          ))}
+        </select>
+        <select value={filterSalesPerson} onChange={(e) => setFilterSalesPerson(e.target.value)}>
+          <option value="All">All Sales Owners</option>
+          {salesPersonOptions.map((p) => (
+            <option key={p} value={p}>
+              Sales: {p}
+            </option>
+          ))}
+        </select>
+        <select value={filterLeadPerson} onChange={(e) => setFilterLeadPerson(e.target.value)}>
+          <option value="All">All Lead Sourcers</option>
+          {leadPersonOptions.map((p) => (
+            <option key={p} value={p}>
+              Sourcer: {p}
+            </option>
+          ))}
+        </select>
+        <select value={filterLeadSource} onChange={(e) => setFilterLeadSource(e.target.value)}>
+          <option value="All">All Sources</option>
+          {leadSources.map((src) => (
+            <option key={src} value={src}>
+              {src}
+            </option>
+          ))}
+        </select>
+        <select value={filterVisaStatus} onChange={(e) => setFilterVisaStatus(e.target.value)}>
+          <option value="All">All Visa Statuses</option>
+          {visaStatuses.map((v) => (
+            <option key={v} value={v}>
+              {v}
             </option>
           ))}
         </select>
@@ -458,21 +678,38 @@ export default function LeadsPage() {
           </button>
         )}
         {selected.size > 0 && (
-          <div style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+          <div style={{ display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+            {selected.size < filtered.length && (
+              <button
+                className="btn ghost"
+                onClick={() => setSelected(new Set(filtered.map((l) => l.id)))}
+                title="Select all matching filtered leads"
+              >
+                Select all {filtered.length.toLocaleString()} filtered
+              </button>
+            )}
             <button
               className="btn navy"
               onClick={() => setShowBulkAssign(true)}
               title="Assign selected leads to user"
             >
-              👤 Assign {selected.size} selected
+              👤 Assign {selected.size.toLocaleString()} selected
             </button>
             <button
               className="btn"
               style={{ background: "var(--bad)" }}
               onClick={handleBulkDelete}
+              disabled={isBulkDeleting}
               title="Delete selected leads"
             >
-              Delete {selected.size} selected
+              {isBulkDeleting ? "Deleting..." : `🗑 Delete ${selected.size.toLocaleString()} selected`}
+            </button>
+            <button
+              className="btn ghost"
+              onClick={() => setSelected(new Set())}
+              title="Clear selection"
+            >
+              Clear
             </button>
           </div>
         )}
@@ -627,7 +864,7 @@ export default function LeadsPage() {
                                   }}
                                   title="Assign Lead Sourcer"
                                 >
-                                  {LEAD_PERSONS.map((p) => (
+                                  {leadPersonOptions.map((p) => (
                                     <option key={p} value={p}>
                                       {p}
                                     </option>
@@ -651,7 +888,7 @@ export default function LeadsPage() {
                                   }}
                                   title="Assign Sales Person / Owner"
                                 >
-                                  {SALES_PERSONS.map((p) => (
+                                  {salesPersonOptions.map((p) => (
                                     <option key={p} value={p}>
                                       {p}
                                     </option>
@@ -1132,7 +1369,7 @@ export default function LeadsPage() {
                   value={form.leadPerson}
                   onChange={(e) => setForm({ ...form, leadPerson: e.target.value })}
                 >
-                  {LEAD_PERSONS.map((p) => (
+                  {leadPersonOptions.map((p) => (
                     <option key={p} value={p}>{p}</option>
                   ))}
                 </select>
@@ -1143,7 +1380,7 @@ export default function LeadsPage() {
                   value={form.salesPerson}
                   onChange={(e) => setForm({ ...form, salesPerson: e.target.value })}
                 >
-                  {SALES_PERSONS.map((p) => (
+                  {salesPersonOptions.map((p) => (
                     <option key={p} value={p}>{p}</option>
                   ))}
                 </select>
@@ -1210,7 +1447,7 @@ export default function LeadsPage() {
                 onChange={(e) => setBulkSalesPerson(e.target.value)}
                 style={{ width: "100%", padding: "10px", fontSize: 13.5 }}
               >
-                {SALES_PERSONS.map((p) => (
+                {salesPersonOptions.map((p) => (
                   <option key={p} value={p}>
                     {p}
                   </option>
@@ -1227,7 +1464,7 @@ export default function LeadsPage() {
                 onChange={(e) => setBulkLeadPerson(e.target.value)}
                 style={{ width: "100%", padding: "10px", fontSize: 13.5 }}
               >
-                {LEAD_PERSONS.map((p) => (
+                {leadPersonOptions.map((p) => (
                   <option key={p} value={p}>
                     {p}
                   </option>
