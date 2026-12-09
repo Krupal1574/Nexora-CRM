@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionFromRequest } from "@/lib/crm/auth-server";
+import { requireRolePermission } from "@/lib/crm/auth-server";
+import { canImportData } from "@/lib/crm/roles";
 import { executeBulkImport, type DuplicateStrategy } from "@/lib/crm/bulk-import";
 import { DEFAULT_DUPLICATE_OPTIONS, type DuplicateMatchOptions } from "@/lib/crm/duplicates";
 import type { NormalizedImportRow } from "@/lib/crm/import-utils";
@@ -9,7 +10,13 @@ export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   try {
-    const session = getSessionFromRequest(req);
+    const auth = await requireRolePermission(
+      req,
+      (role) => canImportData(role),
+      "Your role does not have permission to bulk import candidates."
+    );
+    if (auth.response) return auth.response;
+    const session = auth.session;
     const body = await req.json();
     const rows: NormalizedImportRow[] = Array.isArray(body.rows) ? body.rows : [];
     const duplicateMode: DuplicateStrategy = body.duplicateMode || "skip";

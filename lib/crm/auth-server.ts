@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
 import { DEFAULT_ORG_ID, ensureCrmSchema, query } from "@/lib/crm/db";
 import type { UserRole } from "@/lib/crm/roles";
 
@@ -244,4 +245,23 @@ export async function getCurrentSession(): Promise<SessionUser | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   return verifySessionToken(token);
+}
+
+export async function requireRolePermission(
+  req: NextRequest,
+  check: (role: UserRole) => boolean,
+  deniedMessage = "Forbidden: your role does not have permission for this action."
+): Promise<{ session: SessionUser; response?: never } | { session?: never; response: NextResponse }> {
+  const session = await getVerifiedActiveSession(req);
+  if (!session) {
+    return {
+      response: NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 }),
+    };
+  }
+  if (!check(session.role)) {
+    return {
+      response: NextResponse.json({ success: false, error: deniedMessage }, { status: 403 }),
+    };
+  }
+  return { session };
 }

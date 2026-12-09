@@ -3,6 +3,7 @@ export type UserRole =
   | "Senior Recruiter"
   | "Account Manager"
   | "Lead Sourcer"
+  | "Sales"
   | "Recruiter"
   | "Viewer";
 
@@ -11,6 +12,7 @@ export const USER_ROLES: UserRole[] = [
   "Senior Recruiter",
   "Account Manager",
   "Lead Sourcer",
+  "Sales",
   "Recruiter",
   "Viewer",
 ];
@@ -82,6 +84,19 @@ export const ROLE_METADATA: Record<UserRole, RoleMetadata> = {
       teamSecurity: "View",
     },
   },
+  Sales: {
+    role: "Sales",
+    accessSummary: "Assigned leads, pipeline & client deals",
+    description: "Works assigned leads, updates pipeline stages, logs follow-ups, and manages client submissions.",
+    badgeClass: "ok",
+    permissions: {
+      leads: "Full",
+      candidates: "Edit",
+      clientsJobs: "Edit",
+      importExport: "Import Only",
+      teamSecurity: "View",
+    },
+  },
   Recruiter: {
     role: "Recruiter",
     accessSummary: "Candidates, pipeline & tasks",
@@ -112,6 +127,38 @@ export const ROLE_METADATA: Record<UserRole, RoleMetadata> = {
 
 export function isValidUserRole(value: unknown): value is UserRole {
   return typeof value === "string" && USER_ROLES.includes(value as UserRole);
+}
+
+export type CrmResourceKey = "leads" | "candidates" | "clientsJobs";
+
+export function getRolePermissions(role?: string | null): RoleMetadata["permissions"] {
+  if (role && isValidUserRole(role)) {
+    return ROLE_METADATA[role].permissions;
+  }
+  return ROLE_METADATA.Viewer.permissions;
+}
+
+export function canEditResource(role: string | null | undefined, resource: CrmResourceKey): boolean {
+  const level = getRolePermissions(role)[resource];
+  return level === "Full" || level === "Edit";
+}
+
+export function canDeleteResource(role: string | null | undefined, resource: CrmResourceKey): boolean {
+  const level = getRolePermissions(role)[resource];
+  return level === "Full";
+}
+
+export function canImportData(role?: string | null): boolean {
+  const perm = getRolePermissions(role).importExport;
+  return perm === "Import & Export" || perm === "Import Only";
+}
+
+export function canExportData(role?: string | null): boolean {
+  return getRolePermissions(role).importExport === "Import & Export";
+}
+
+export function canManageTeam(role?: string | null): boolean {
+  return getRolePermissions(role).teamSecurity === "Admin";
 }
 
 export function computeInitials(name: string): string {

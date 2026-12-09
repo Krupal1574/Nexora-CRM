@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { DEFAULT_ORG_ID, ensureCrmSchema, query } from "@/lib/crm/db";
+import { requireRolePermission } from "@/lib/crm/auth-server";
+import { canDeleteResource, canEditResource } from "@/lib/crm/roles";
 import { normalizeEmail, normalizeLinkedin, normalizePhone } from "@/lib/crm/duplicates";
 
 export const dynamic = "force-dynamic";
@@ -87,6 +89,13 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = await requireRolePermission(
+      req,
+      (role) => canEditResource(role, "leads"),
+      "Your role is read-only for leads."
+    );
+    if (auth.response) return auth.response;
+
     await ensureCrmSchema();
     const body = await req.json();
     const id = body.id || `lead_${crypto.randomUUID().replace(/-/g, "").slice(0, 14)}`;
@@ -182,6 +191,13 @@ export async function POST(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
+    const auth = await requireRolePermission(
+      req,
+      (role) => canDeleteResource(role, "leads"),
+      "Your role does not have permission to delete leads."
+    );
+    if (auth.response) return auth.response;
+
     await ensureCrmSchema();
     const body = await req.json().catch(() => ({}));
     const rawIds: unknown = body?.ids;

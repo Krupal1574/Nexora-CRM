@@ -30,7 +30,7 @@ const ADMIN_ITEMS = [
 export function CrmShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const { user, logout } = useAuth();
+  const { user, canImport, logout } = useAuth();
 
   return (
     <div className="app-shell">
@@ -52,7 +52,7 @@ export function CrmShell({ children }: { children: React.ReactNode }) {
           Nexora CRM
         </Link>
         <nav className="sidebar-nav">
-          {NAV_ITEMS.map((item) => (
+          {NAV_ITEMS.filter((item) => item.href !== "/import" || canImport).map((item) => (
             <Link
               key={item.href}
               href={item.href}

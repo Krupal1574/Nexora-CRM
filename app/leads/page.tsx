@@ -55,7 +55,7 @@ export default function LeadsPage() {
   const store = useLeadStore();
   const { show } = useToast();
   const { confirm, ConfirmDialog } = useConfirm();
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, canEditLeads, canDeleteLeads, canImport, canExport } = useAuth();
   const [teamNames, setTeamNames] = useState<string[]>([]);
 
   useEffect(() => {
@@ -534,12 +534,16 @@ export default function LeadsPage() {
           >
             {store.isSyncing ? "Syncing…" : "↻ Sync"}
           </button>
-          <Link href="/import" className="btn navy" style={{ textDecoration: "none" }}>
-            ⇅ Import Leads CSV
-          </Link>
-          <button className="btn" onClick={() => setShowCreate(true)}>
-            + New Lead
-          </button>
+          {canImport && (
+            <Link href="/import" className="btn navy" style={{ textDecoration: "none" }}>
+              ⇅ Import Leads CSV
+            </Link>
+          )}
+          {canEditLeads && (
+            <button className="btn" onClick={() => setShowCreate(true)}>
+              + New Lead
+            </button>
+          )}
         </div>
       </div>
 
@@ -672,7 +676,7 @@ export default function LeadsPage() {
             ▦ Kanban
           </button>
         </div>
-        {isAdmin && (
+        {canExport && (
           <button className="btn ghost" onClick={handleExportCsv} title="Export leads as CSV (Admin Only)">
             ⬇ Export CSV
           </button>
@@ -688,22 +692,26 @@ export default function LeadsPage() {
                 Select all {filtered.length.toLocaleString()} filtered
               </button>
             )}
-            <button
-              className="btn navy"
-              onClick={() => setShowBulkAssign(true)}
-              title="Assign selected leads to user"
-            >
-              👤 Assign {selected.size.toLocaleString()} selected
-            </button>
-            <button
-              className="btn"
-              style={{ background: "var(--bad)" }}
-              onClick={handleBulkDelete}
-              disabled={isBulkDeleting}
-              title="Delete selected leads"
-            >
-              {isBulkDeleting ? "Deleting..." : `🗑 Delete ${selected.size.toLocaleString()} selected`}
-            </button>
+            {canEditLeads && (
+              <button
+                className="btn navy"
+                onClick={() => setShowBulkAssign(true)}
+                title="Assign selected leads to user"
+              >
+                👤 Assign {selected.size.toLocaleString()} selected
+              </button>
+            )}
+            {canDeleteLeads && (
+              <button
+                className="btn"
+                style={{ background: "var(--bad)" }}
+                onClick={handleBulkDelete}
+                disabled={isBulkDeleting}
+                title="Delete selected leads"
+              >
+                {isBulkDeleting ? "Deleting..." : `🗑 Delete ${selected.size.toLocaleString()} selected`}
+              </button>
+            )}
             <button
               className="btn ghost"
               onClick={() => setSelected(new Set())}
@@ -941,22 +949,26 @@ export default function LeadsPage() {
                               >
                                 View
                               </Link>
-                              <button
-                                className="btn ghost"
-                                style={{ padding: "5px 8px", fontSize: 12 }}
-                                onClick={() => handleDuplicate(lead)}
-                                title="Duplicate Lead"
-                              >
-                                ⧉
-                              </button>
-                              <button
-                                className="btn ghost"
-                                style={{ padding: "5px 8px", fontSize: 12, color: "var(--bad)" }}
-                                onClick={() => handleDelete(lead)}
-                                title="Delete Lead"
-                              >
-                                ✕
-                              </button>
+                              {canEditLeads && (
+                                <button
+                                  className="btn ghost"
+                                  style={{ padding: "5px 8px", fontSize: 12 }}
+                                  onClick={() => handleDuplicate(lead)}
+                                  title="Duplicate Lead"
+                                >
+                                  ⧉
+                                </button>
+                              )}
+                              {canDeleteLeads && (
+                                <button
+                                  className="btn ghost"
+                                  style={{ padding: "5px 8px", fontSize: 12, color: "var(--bad)" }}
+                                  onClick={() => handleDelete(lead)}
+                                  title="Delete Lead"
+                                >
+                                  ✕
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>

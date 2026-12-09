@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { query, DEFAULT_ORG_ID } from "@/lib/crm/db";
+import { requireRolePermission } from "@/lib/crm/auth-server";
+import { canDeleteResource, canEditResource } from "@/lib/crm/roles";
 
 export async function GET(
   req: NextRequest,
@@ -27,6 +29,13 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const auth = await requireRolePermission(
+      req,
+      (role) => canEditResource(role, "leads"),
+      "Your role does not have permission to edit leads."
+    );
+    if (auth.response) return auth.response;
+
     const { id } = await params;
     const body = await req.json();
 
@@ -90,6 +99,13 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const auth = await requireRolePermission(
+      req,
+      (role) => canDeleteResource(role, "leads"),
+      "Your role does not have permission to delete leads."
+    );
+    if (auth.response) return auth.response;
+
     const { id } = await params;
     await query(
       `DELETE FROM "CrmLead" WHERE "id" = $1 AND "organizationId" = $2`,

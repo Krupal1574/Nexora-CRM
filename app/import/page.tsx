@@ -97,7 +97,7 @@ function escapeCsvCell(val: unknown): string {
 
 export default function ImportExportPage() {
   const { show } = useToast();
-  const { user } = useAuth();
+  const { user, canImport, canExport, isLoading: authLoading } = useAuth();
   const { leads, bulkImportLeads, refreshLeads, dbConnected } = useLeadStore();
   const { candidates, bulkImportCandidates, refreshCandidates } = useCandidateStore();
 
@@ -533,6 +533,10 @@ export default function ImportExportPage() {
 
   /* ── Export Handlers ── */
   const handleExport = async (entity: TargetEntity, format: "xlsx" | "csv") => {
+    if (!canExport) {
+      show("Only Owner / Admin can export CRM data.");
+      return;
+    }
     const dateStr = new Date().toISOString().split("T")[0];
     const filename = `nexora-${entity}-${dateStr}.${format}`;
 
@@ -608,6 +612,23 @@ export default function ImportExportPage() {
   };
 
   const totalExtraDuplicates = dupClusters.reduce((sum, c) => sum + c.duplicates.length, 0);
+
+  if (!authLoading && !canImport) {
+    return (
+      <CrmShell>
+        <div className="card" style={{ maxWidth: 560, margin: "40px auto", textAlign: "center", padding: 32 }}>
+          <h2 style={{ marginTop: 0 }}>Access Restricted</h2>
+          <p style={{ color: "var(--mu)" }}>
+            Your current role (<b>{user?.role || "Viewer"}</b>) does not have permission to import or sync CRM data.
+            Contact an Owner / Admin if you need import access.
+          </p>
+          <Link href="/leads" className="btn" style={{ textDecoration: "none", display: "inline-block", marginTop: 12 }}>
+            ← Back to Leads
+          </Link>
+        </div>
+      </CrmShell>
+    );
+  }
 
   return (
     <CrmShell>

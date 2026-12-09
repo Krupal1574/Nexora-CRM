@@ -7,6 +7,7 @@ import { useCandidateStore } from "@/lib/crm/candidate-store";
 import { useClientStore } from "@/lib/crm/client-store";
 import { useJobStore } from "@/lib/crm/job-store";
 import { useToast } from "@/lib/crm/toast-context";
+import { useAuth } from "@/lib/crm/auth-context";
 import { getInitials, getPillClass } from "@/lib/crm/sample-data";
 import { Modal, StageBar, TabGroup, FieldRow, useConfirm } from "@/components/ui";
 import Link from "next/link";
@@ -29,6 +30,7 @@ export default function LeadDetailPage() {
   const clientStore = useClientStore();
   const jobStore = useJobStore();
   const { show } = useToast();
+  const { canEditLeads, canDeleteLeads } = useAuth();
   const { confirm, ConfirmDialog } = useConfirm();
   const leadId = params.id as string;
   const lead = store.getLead(leadId);
@@ -261,15 +263,25 @@ export default function LeadDetailPage() {
         <span style={{ color: "var(--mu)" }}>/</span>
         <span style={{ fontWeight: 600 }}>{lead.name}</span>
         <div style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
-          <button className="btn ghost" onClick={openEdit}>✎ Edit</button>
-          <button className="btn ghost" onClick={() => { store.duplicateLead(lead.id); show("Duplicated."); }}>⧉ Duplicate</button>
-          <button className="btn" onClick={() => setShowConvert(true)}>↗ Convert</button>
-          <button className="btn ghost" style={{ color: "var(--bad)" }} onClick={handleDelete}>🗑 Delete</button>
+          {canEditLeads && (
+            <>
+              <button className="btn ghost" onClick={openEdit}>✎ Edit</button>
+              <button className="btn ghost" onClick={() => { store.duplicateLead(lead.id); show("Duplicated."); }}>⧉ Duplicate</button>
+              <button className="btn" onClick={() => setShowConvert(true)}>↗ Convert</button>
+            </>
+          )}
+          {canDeleteLeads && (
+            <button className="btn ghost" style={{ color: "var(--bad)" }} onClick={handleDelete}>🗑 Delete</button>
+          )}
         </div>
       </div>
 
       {/* Stage Bar */}
-      <StageBar stages={LEAD_STAGES} current={lead.stage} onChange={handleStageChange} />
+      <StageBar
+        stages={LEAD_STAGES}
+        current={lead.stage}
+        onChange={canEditLeads ? handleStageChange : () => show("Your role is read-only for leads.")}
+      />
 
       {/* Conversion badge */}
       {lead.convertedTo && lead.convertedTo.length > 0 && (

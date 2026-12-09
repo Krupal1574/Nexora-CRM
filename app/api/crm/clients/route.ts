@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { query, DEFAULT_ORG_ID } from "@/lib/crm/db";
+import { requireRolePermission } from "@/lib/crm/auth-server";
+import { canEditResource } from "@/lib/crm/roles";
 
 export async function GET() {
   try {
@@ -15,6 +17,13 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = await requireRolePermission(
+      req,
+      (role) => canEditResource(role, "clientsJobs"),
+      "Your role does not have permission to create clients."
+    );
+    if (auth.response) return auth.response;
+
     const body = await req.json();
     const id = body.id || `cli_${Date.now()}`;
 
