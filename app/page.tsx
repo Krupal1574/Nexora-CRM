@@ -11,24 +11,35 @@ import { useAuth } from "@/lib/crm/auth-context";
 import { PIPELINE_STAGES, getInitials, getPillClass } from "@/lib/crm/sample-data";
 
 export default function DashboardPage() {
-  const { leads } = useLeadStore();
+  const { leads, isSyncing, dbConnected } = useLeadStore();
   const { candidates } = useCandidateStore();
   const { jobs } = useJobStore();
   const { tasks, toggleTask } = useTaskStore();
   const { show } = useToast();
-  const { user } = useAuth();
+  const { user, canEditLeads, canEditCandidates } = useAuth();
   const firstName = user?.name?.split(" ")[0] || "Team";
 
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+
   const activeLeads = leads.filter((l) => l.stage !== "Not Interested").length;
+  const hotWarmLeads = leads.filter((l) => l.temperature === "Hot" || l.temperature === "Warm").length;
+  const myFirst = firstName.toLowerCase();
+  const myAssignedLeads = user?.name
+    ? leads.filter((l) => {
+        const owners = `${l.salesPerson || ""} ${l.owner || ""} ${l.leadPerson || ""}`.toLowerCase();
+        return owners.includes(user.name.toLowerCase()) || (myFirst.length >= 3 && owners.includes(myFirst));
+      }).length
+    : 0;
   const talentPool = candidates.length;
   const openJobs = jobs.filter((j) => j.status === "Open").length;
-  const placements = candidates.filter((c) => c.stage === "Placed").length + 3;
+  const placements = candidates.filter((c) => c.stage === "Placed").length + leads.filter((l) => l.stage === "Enrolled").length;
 
   const kpis = [
-    { label: "Active leads", value: activeLeads, change: "+12%", up: true, href: "/leads" },
-    { label: "Candidates in pool", value: talentPool, change: "+8%", up: true, href: "/candidates" },
-    { label: "Open job mandates", value: openJobs, change: `+${openJobs}`, up: true, href: "/jobs" },
-    { label: "Placements (MTD)", value: placements, change: "+25%", up: true, href: "/pipeline" },
+    { label: "Active leads", value: activeLeads.toLocaleString(), change: `${myAssignedLeads.toLocaleString()} yours`, up: true, href: "/leads" },
+    { label: "Hot & Warm", value: hotWarmLeads.toLocaleString(), change: `${talentPool} in pool`, up: true, href: "/leads" },
+    { label: "Open job mandates", value: openJobs, change: `${jobs.length} total`, up: true, href: "/jobs" },
+    { label: "Enrolled / Placed", value: placements.toLocaleString(), change: "Live", up: true, href: "/pipeline" },
   ];
 
   const pendingTasks = tasks.filter((t) => !t.done);
@@ -37,13 +48,18 @@ export default function DashboardPage() {
     <CrmShell>
       <div className="page-top">
         <div>
-          <h1>Good morning, {firstName} 👋</h1>
-          <p className="page-sub">Here’s what’s happening across Nexora recruitment today.</p>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <h1 style={{ margin: 0 }}>{greeting}, {firstName} 👋</h1>
+            <span className={`pill ${dbConnected ? "ok" : ""}`} style={{ fontSize: 11.5 }}>
+              {isSyncing ? "● Syncing…" : dbConnected ? "● Live PostgreSQL" : "● Local"}
+            </span>
+          </div>
+          <p className="page-sub">Here’s what’s happening across Nexora recruitment today. Press <b>⌘K</b> anytime to jump.</p>
         </div>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <Link href="/kpi" className="btn navy" style={{ textDecoration: "none" }}>▥ KPI Reports</Link>
-          <Link href="/leads" className="btn">+ New lead</Link>
-          <Link href="/candidates" className="btn ghost">+ Add talent</Link>
+          {canEditLeads && <Link href="/leads" className="btn">+ New lead</Link>}
+          {canEditCandidates && <Link href="/candidates" className="btn ghost">+ Add talent</Link>}
         </div>
       </div>
 

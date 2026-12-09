@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/crm/auth-context";
 import { SecurityMonitor } from "@/components/security-monitor";
 import { ThemeSwitcher } from "@/components/theme-switcher";
+import { CommandPalette } from "@/components/command-palette";
 
 const NAV_ITEMS = [
   { href: "/", icon: "▦", label: "Dashboard" },
@@ -30,7 +31,19 @@ const ADMIN_ITEMS = [
 export function CrmShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
   const { user, canImport, logout } = useAuth();
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   return (
     <div className="app-shell">
@@ -106,7 +119,15 @@ export function CrmShell({ children }: { children: React.ReactNode }) {
           >
             ☰
           </button>
-          <input className="crm-header-search" placeholder="Search leads, candidates, jobs…" readOnly />
+          <button
+            type="button"
+            className="crm-header-search cmdk-trigger"
+            onClick={() => setCmdOpen(true)}
+            title="Quick search & command palette (Ctrl+K / ⌘K)"
+          >
+            <span style={{ opacity: 0.7 }}>🔍 Search leads, candidates, jobs…</span>
+            <kbd className="cmdk-kbd">⌘K</kbd>
+          </button>
           <ThemeSwitcher compact />
 
           {/* User Profile Badge & Quick Sign Out */}
@@ -134,6 +155,7 @@ export function CrmShell({ children }: { children: React.ReactNode }) {
 
         <div className="main-content">{children}</div>
       </div>
+      <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
     </div>
   );
 }
