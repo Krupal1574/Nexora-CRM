@@ -1,13 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionFromRequest } from "@/lib/crm/auth-server";
+import { requireRolePermission } from "@/lib/crm/auth-server";
+import { canImportData } from "@/lib/crm/roles";
 import { DEFAULT_ORG_ID, ensureCrmSchema, query, withTransaction } from "@/lib/crm/db";
 import { recordImportLog } from "@/lib/crm/bulk-import";
 import { sendSecurityAlert } from "@/lib/crm/mailer";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    const auth = await requireRolePermission(
+      req,
+      (role) => canImportData(role),
+      "Your role does not have permission to view import logs."
+    );
+    if (auth.response) return auth.response;
+
     await ensureCrmSchema();
     const logs = await query(
       `SELECT * FROM "CrmImportLog" WHERE "organizationId" = $1 ORDER BY "createdAt" DESC LIMIT 100`,
@@ -21,7 +29,13 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
-    const session = getSessionFromRequest(req);
+    const auth = await requireRolePermission(
+      req,
+      (role) => canImportData(role) || role === "Owner / Admin",
+      "Your role does not have permission to log imports or exports."
+    );
+    if (auth.response) return auth.response;
+    const session = auth.session;
     await ensureCrmSchema();
     const body = await req.json();
     const actionType = body.actionType || "Export";

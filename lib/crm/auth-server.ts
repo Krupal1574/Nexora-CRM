@@ -20,7 +20,12 @@ export interface SessionUser {
 }
 
 function getAuthSecret(): string {
-  return process.env.NEXTAUTH_SECRET || process.env.CRM_AUTH_SECRET || "nexora-crm-dev-secret-change-in-prod";
+  const secret = process.env.NEXTAUTH_SECRET || process.env.CRM_AUTH_SECRET;
+  if (secret) return secret;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Missing required environment variable: NEXTAUTH_SECRET or CRM_AUTH_SECRET");
+  }
+  return "nexora-crm-local-dev-secret";
 }
 
 export function isValidCorporateEmail(email: string): boolean {

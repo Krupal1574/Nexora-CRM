@@ -8,6 +8,7 @@ import { useLeadStore } from "@/lib/crm/lead-store";
 import { useCandidateStore } from "@/lib/crm/candidate-store";
 import { useToast } from "@/lib/crm/toast-context";
 import { Modal, useConfirm } from "@/components/ui";
+import { useAuth } from "@/lib/crm/auth-context";
 
 const CATEGORIES: TaskCategory[] = ["Task", "Call", "Interview", "Meeting", "Reminder"];
 const PRIORITIES: TaskPriority[] = ["High", "Med", "Low"];
@@ -19,6 +20,7 @@ export default function TasksPage() {
   const candStore = useCandidateStore();
   const { show } = useToast();
   const { confirm, ConfirmDialog } = useConfirm();
+  const { isReadOnly } = useAuth();
 
   const [viewMode, setViewMode] = useState<"list" | "calendar">("list");
   const [filterCat, setFilterCat] = useState<string>("All");
@@ -154,9 +156,11 @@ export default function TasksPage() {
           >
             ⬇ Export .ics
           </button>
-          <button className="btn" onClick={() => setShowCreate(true)}>
-            + Schedule Activity
-          </button>
+          {!isReadOnly && (
+            <button className="btn" onClick={() => setShowCreate(true)}>
+              + Schedule Activity
+            </button>
+          )}
         </div>
       </div>
 
@@ -243,14 +247,16 @@ export default function TasksPage() {
                     <span className="pill">{task.category}</span>
                     <span className={`pill ${task.priority === "High" ? "bad" : "or"}`}>{task.priority}</span>
                     <span className="pill ok">{task.due}</span>
-                    <button
-                      className="btn ghost"
-                      style={{ fontSize: 11, padding: "3px 6px", color: "var(--bad)" }}
-                      onClick={() => handleDelete(task)}
-                      title="Delete activity"
-                    >
-                      ×
-                    </button>
+                    {!isReadOnly && (
+                      <button
+                        className="btn ghost"
+                        style={{ fontSize: 11, padding: "3px 6px", color: "var(--bad)" }}
+                        onClick={() => handleDelete(task)}
+                        title="Delete activity"
+                      >
+                        ×
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}

@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { DEFAULT_ORG_ID, ensureCrmSchema, query } from "@/lib/crm/db";
-import { requireRolePermission } from "@/lib/crm/auth-server";
+import { getVerifiedActiveSession, requireRolePermission } from "@/lib/crm/auth-server";
 import { canDeleteResource, canEditResource } from "@/lib/crm/roles";
 import { normalizeEmail, normalizeLinkedin, normalizePhone } from "@/lib/crm/duplicates";
 
@@ -9,6 +9,11 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   try {
+    const session = await getVerifiedActiveSession(req);
+    if (!session) {
+      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+    }
+
     const { searchParams } = new URL(req.url);
     const stage = searchParams.get("stage");
     const search = searchParams.get("search");
@@ -19,6 +24,39 @@ export async function GET(req: NextRequest) {
 
     let whereSql = `WHERE "organizationId" = $1`;
     const params: any[] = [DEFAULT_ORG_ID];
+
+    if (session.role !== "Owner / Admin") {
+      const fullName = (session.name || "").trim().toLowerCase();
+      const firstName = fullName.replace(/\./g, "").split(/\s+/)[0] || "";
+      if (!fullName) {
+        return NextResponse.json({ success: true, leads: [], total: 0, hasMore: false });
+      }
+      params.push(fullName);
+      const exactIdx = params.length;
+      if (firstName.length >= 3) {
+        params.push(`${firstName} %`);
+        const prefixIdx = params.length;
+        params.push(firstName);
+        const firstIdx = params.length;
+        whereSql += ` AND (
+          LOWER(TRIM(COALESCE("salesPerson", ''))) = $${exactIdx}
+          OR LOWER(TRIM(COALESCE("owner", ''))) = $${exactIdx}
+          OR LOWER(TRIM(COALESCE("leadPerson", ''))) = $${exactIdx}
+          OR LOWER(TRIM(COALESCE("salesPerson", ''))) LIKE $${prefixIdx}
+          OR LOWER(TRIM(COALESCE("owner", ''))) LIKE $${prefixIdx}
+          OR LOWER(TRIM(COALESCE("leadPerson", ''))) LIKE $${prefixIdx}
+          OR LOWER(TRIM(COALESCE("salesPerson", ''))) = $${firstIdx}
+          OR LOWER(TRIM(COALESCE("owner", ''))) = $${firstIdx}
+          OR LOWER(TRIM(COALESCE("leadPerson", ''))) = $${firstIdx}
+        )`;
+      } else {
+        whereSql += ` AND (
+          LOWER(TRIM(COALESCE("salesPerson", ''))) = $${exactIdx}
+          OR LOWER(TRIM(COALESCE("owner", ''))) = $${exactIdx}
+          OR LOWER(TRIM(COALESCE("leadPerson", ''))) = $${exactIdx}
+        )`;
+      }
+    }
 
     if (stage && stage !== "all") {
       params.push(stage);

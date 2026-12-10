@@ -363,7 +363,7 @@ export default function LeadsPage() {
       type: "assignment",
       title: "Sales Owner assigned",
       description: `Assigned sales owner to ${salesPerson}.`,
-      author: "Support Admin",
+      author: user?.name || "Team",
     });
     show(`Lead assigned to ${salesPerson}.`);
   };
@@ -374,7 +374,7 @@ export default function LeadsPage() {
       type: "assignment",
       title: "Lead Sourcer assigned",
       description: `Assigned lead sourcer to ${leadPerson}.`,
-      author: "Support Admin",
+      author: user?.name || "Team",
     });
     show(`Lead sourcer updated to ${leadPerson}.`);
   };
@@ -392,7 +392,7 @@ export default function LeadsPage() {
         type: "assignment",
         title: "Bulk lead assignment",
         description: `Assigned to Sales: ${bulkSalesPerson}, Sourcer: ${bulkLeadPerson}.`,
-        author: "Support Admin",
+        author: user?.name || "Team",
       });
     });
     show(`Assigned ${selected.size} lead(s) to ${bulkSalesPerson} (Sourcer: ${bulkLeadPerson}).`);
@@ -948,7 +948,7 @@ export default function LeadsPage() {
                                 value={lead.stage}
                                 onChange={(e) => {
                                   const newStage = e.target.value as LeadStage;
-                                  store.changeStage(lead.id, newStage, "Krupal P.");
+                                  store.changeStage(lead.id, newStage, user?.name || "Team");
                                   show(`Stage updated to "${newStage}" for ${lead.name}`);
                                 }}
                                 className={`pill ${getPillClass(lead.stage)}`}

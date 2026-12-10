@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { DEFAULT_ORG_ID, ensureCrmSchema, query, withTransaction } from "@/lib/crm/db";
+import { requireRolePermission } from "@/lib/crm/auth-server";
 import { recordImportLog } from "@/lib/crm/bulk-import";
 import {
   DEFAULT_DUPLICATE_OPTIONS,
@@ -22,6 +23,13 @@ function parseMatchOptions(searchParams: URLSearchParams): DuplicateMatchOptions
 
 export async function GET(req: NextRequest) {
   try {
+    const auth = await requireRolePermission(
+      req,
+      (role) => role === "Owner / Admin",
+      "Only Owner / Admin can scan organization duplicates."
+    );
+    if (auth.response) return auth.response;
+
     await ensureCrmSchema();
     const { searchParams } = new URL(req.url);
     const target = searchParams.get("target") === "candidates" ? "candidates" : "leads";
@@ -102,6 +110,13 @@ function mergeClusterFields(records: DedupeComparableRecord[]) {
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = await requireRolePermission(
+      req,
+      (role) => role === "Owner / Admin",
+      "Only Owner / Admin can merge or delete duplicate records."
+    );
+    if (auth.response) return auth.response;
+
     await ensureCrmSchema();
     const body = await req.json();
     const action = body.action as "merge" | "delete" | "auto_merge";

@@ -9,6 +9,7 @@ import { useCandidateStore } from "@/lib/crm/candidate-store";
 import { useToast } from "@/lib/crm/toast-context";
 import { getPillClass } from "@/lib/crm/sample-data";
 import { Modal, useConfirm } from "@/components/ui";
+import { useAuth } from "@/lib/crm/auth-context";
 
 const JOB_STATUSES = ["Open", "Offer stage", "Draft"] as const;
 
@@ -18,6 +19,7 @@ export default function JobsPage() {
   const candidateStore = useCandidateStore();
   const { show } = useToast();
   const { confirm, ConfirmDialog } = useConfirm();
+  const { canEditClientsJobs, canDeleteClientsJobs } = useAuth();
 
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState<string>("All");
@@ -113,9 +115,11 @@ export default function JobsPage() {
             Client hiring positions, applicant tracking, and candidate matching.
           </p>
         </div>
-        <button className="btn" onClick={() => setShowCreate(true)}>
-          + Post new job
-        </button>
+        {canEditClientsJobs && (
+          <button className="btn" onClick={() => setShowCreate(true)}>
+            + Post new job
+          </button>
+        )}
       </div>
 
       {/* Toolbar */}
@@ -213,13 +217,15 @@ export default function JobsPage() {
                       >
                         ✦ Match Talent
                       </button>
-                      <button
-                        className="btn ghost"
-                        style={{ fontSize: 12, padding: "5px 8px", color: "var(--bad)" }}
-                        onClick={() => handleDelete(job)}
-                      >
-                        🗑
-                      </button>
+                      {canDeleteClientsJobs && (
+                        <button
+                          className="btn ghost"
+                          style={{ fontSize: 12, padding: "5px 8px", color: "var(--bad)" }}
+                          onClick={() => handleDelete(job)}
+                        >
+                          🗑
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>

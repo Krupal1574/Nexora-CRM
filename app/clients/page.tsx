@@ -19,7 +19,7 @@ export default function ClientsPage() {
   const jobStore = useJobStore();
   const { show } = useToast();
   const { confirm, ConfirmDialog } = useConfirm();
-  const { isAdmin } = useAuth();
+  const { isAdmin, canEditClientsJobs, canDeleteClientsJobs } = useAuth();
 
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState<string>("All");
@@ -152,9 +152,11 @@ export default function ClientsPage() {
             Corporate hiring partners and managed staffing accounts.
           </p>
         </div>
-        <button className="btn" onClick={() => setShowCreate(true)}>
-          + New client
-        </button>
+        {canEditClientsJobs && (
+          <button className="btn" onClick={() => setShowCreate(true)}>
+            + New client
+          </button>
+        )}
       </div>
 
       {/* Toolbar */}
@@ -259,13 +261,15 @@ export default function ClientsPage() {
                         >
                           View Details
                         </button>
-                        <button
-                          className="btn ghost"
-                          style={{ fontSize: 12, padding: "5px 8px", color: "var(--bad)" }}
-                          onClick={() => handleDelete(client)}
-                        >
-                          🗑
-                        </button>
+                        {canDeleteClientsJobs && (
+                          <button
+                            className="btn ghost"
+                            style={{ fontSize: 12, padding: "5px 8px", color: "var(--bad)" }}
+                            onClick={() => handleDelete(client)}
+                          >
+                            🗑
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

@@ -39,11 +39,11 @@ export function resolveGoogleRedirectUri(req: {
 }
 
 function getEncryptionKey(): Buffer {
-  const secret =
-    process.env.NEXTAUTH_SECRET ||
-    process.env.CRM_AUTH_SECRET ||
-    "nexora-crm-dev-secret-change-in-prod";
-  return crypto.createHash("sha256").update(secret).digest();
+  const secret = process.env.NEXTAUTH_SECRET || process.env.CRM_AUTH_SECRET;
+  if (!secret && process.env.NODE_ENV === "production") {
+    throw new Error("Missing required environment variable: NEXTAUTH_SECRET or CRM_AUTH_SECRET");
+  }
+  return crypto.createHash("sha256").update(secret || "nexora-crm-local-dev-secret").digest();
 }
 
 export function encryptToken(plaintext: string): string {

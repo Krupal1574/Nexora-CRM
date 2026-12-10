@@ -6,14 +6,18 @@ const globalForDb = globalThis as unknown as {
   crmSchemaPromise: Promise<void> | undefined;
 };
 
-const connectionString =
-  process.env.DATABASE_URL ||
-  "postgresql://neondb_owner:npg_wbDJQ8GVs1zW@ep-red-bird-aebagfty-pooler.c-2.us-east-2.aws.neon.tech/neondb?sslmode=require";
+function getConnectionString(): string {
+  const url = process.env.DATABASE_URL?.trim();
+  if (!url) {
+    throw new Error("Missing required environment variable: DATABASE_URL");
+  }
+  return url;
+}
 
 export const pool =
   globalForDb.crmDbPool ??
   new Pool({
-    connectionString,
+    connectionString: getConnectionString(),
     max: 10,
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 8000,

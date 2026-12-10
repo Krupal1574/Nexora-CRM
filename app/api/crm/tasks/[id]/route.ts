@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { query, DEFAULT_ORG_ID } from "@/lib/crm/db";
+import { requireRolePermission } from "@/lib/crm/auth-server";
 
 export async function GET(
   req: NextRequest,
@@ -27,6 +28,13 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const auth = await requireRolePermission(
+      req,
+      (role) => role !== "Viewer",
+      "Viewer role cannot update tasks."
+    );
+    if (auth.response) return auth.response;
+
     const { id } = await params;
     const body = await req.json();
 
@@ -80,6 +88,13 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const auth = await requireRolePermission(
+      req,
+      (role) => role !== "Viewer",
+      "Viewer role cannot delete tasks."
+    );
+    if (auth.response) return auth.response;
+
     const { id } = await params;
     const result = await query(
       `DELETE FROM "CrmTask" WHERE "id" = $1 AND "organizationId" = $2 RETURNING id`,

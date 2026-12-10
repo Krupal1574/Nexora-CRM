@@ -14,7 +14,7 @@ export default function CandidatesPage() {
   const store = useCandidateStore();
   const { show } = useToast();
   const { confirm, ConfirmDialog } = useConfirm();
-  const { isAdmin } = useAuth();
+  const { isAdmin, canEditCandidates, canDeleteCandidates, canImport } = useAuth();
 
   const [search, setSearch] = useState("");
   const [filterStage, setFilterStage] = useState<string>("All");
@@ -169,15 +169,21 @@ export default function CandidatesPage() {
           >
             ↻ Sync
           </button>
-          <button className="btn ghost" type="button" onClick={() => setShowResumeParser(true)}>
-            ✦ Parse Resume
-          </button>
-          <Link href="/import" className="btn navy" style={{ textDecoration: "none" }}>
-            ⇅ Import / Export
-          </Link>
-          <button className="btn" onClick={() => setShowCreate(true)}>
-            + Add candidate
-          </button>
+          {canEditCandidates && (
+            <button className="btn ghost" type="button" onClick={() => setShowResumeParser(true)}>
+              ✦ Parse Resume
+            </button>
+          )}
+          {canImport && (
+            <Link href="/import" className="btn navy" style={{ textDecoration: "none" }}>
+              ⇅ Import / Export
+            </Link>
+          )}
+          {canEditCandidates && (
+            <button className="btn" onClick={() => setShowCreate(true)}>
+              + Add candidate
+            </button>
+          )}
         </div>
       </div>
 
@@ -310,14 +316,16 @@ export default function CandidatesPage() {
                       <Link href={`/candidates/${cand.id}`} className="btn ghost" style={{ fontSize: 12, padding: "5px 10px", textDecoration: "none" }}>
                         View
                       </Link>
-                      <button
-                        className="btn ghost"
-                        style={{ fontSize: 12, padding: "5px 8px", color: "var(--bad)" }}
-                        onClick={() => handleDelete(cand)}
-                        title="Remove candidate"
-                      >
-                        🗑
-                      </button>
+                      {canDeleteCandidates && (
+                        <button
+                          className="btn ghost"
+                          style={{ fontSize: 12, padding: "5px 8px", color: "var(--bad)" }}
+                          onClick={() => handleDelete(cand)}
+                          title="Remove candidate"
+                        >
+                          🗑
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>

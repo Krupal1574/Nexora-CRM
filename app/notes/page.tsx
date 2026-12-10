@@ -7,11 +7,13 @@ import { useLeadStore } from "@/lib/crm/lead-store";
 import { useCandidateStore } from "@/lib/crm/candidate-store";
 import { useToast } from "@/lib/crm/toast-context";
 import { Modal } from "@/components/ui";
+import { useAuth } from "@/lib/crm/auth-context";
 
 export default function NotesPage() {
   const leadStore = useLeadStore();
   const candStore = useCandidateStore();
   const { show } = useToast();
+  const { isReadOnly } = useAuth();
 
   const [search, setSearch] = useState("");
   const [notesLimit, setNotesLimit] = useState(100);
@@ -97,9 +99,11 @@ export default function NotesPage() {
             Internal recruiter notes attached to prospect leads and talent profiles.
           </p>
         </div>
-        <button className="btn" onClick={() => setShowCreate(true)}>
-          + Add note
-        </button>
+        {!isReadOnly && (
+          <button className="btn" onClick={() => setShowCreate(true)}>
+            + Add note
+          </button>
+        )}
       </div>
 
       <div className="tools">

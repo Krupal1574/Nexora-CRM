@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionFromRequest } from "@/lib/crm/auth-server";
+import { getVerifiedActiveSession, requireRolePermission } from "@/lib/crm/auth-server";
 import { DEFAULT_ORG_ID, ensureCrmSchema, query } from "@/lib/crm/db";
 import { sendSecurityAlert, type SecurityEventType } from "@/lib/crm/mailer";
 
@@ -14,10 +14,12 @@ const ALLOWED_CLIENT_EVENTS = new Set<SecurityEventType>([
 
 export async function GET(req: NextRequest) {
   try {
-    const session = getSessionFromRequest(req);
-    if (!session) {
-      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
-    }
+    const auth = await requireRolePermission(
+      req,
+      (role) => role === "Owner / Admin",
+      "Only Owner / Admin can view security audit events."
+    );
+    if (auth.response) return auth.response;
     await ensureCrmSchema();
     const events = await query(
       `SELECT "id", "eventType", "severity", "actorEmail", "actorName", "pagePath",
@@ -39,7 +41,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const session = getSessionFromRequest(req);
+    const session = await getVerifiedActiveSession(req);
     if (!session) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     }

@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { DEFAULT_ORG_ID, query } from "@/lib/crm/db";
+import { requireRolePermission } from "@/lib/crm/auth-server";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,13 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = await requireRolePermission(
+      req,
+      (role) => role !== "Viewer",
+      "Viewer role cannot add notes."
+    );
+    if (auth.response) return auth.response;
+
     const body = await req.json();
     const id = body.id || `note_${crypto.randomUUID().replace(/-/g, "").slice(0, 14)}`;
     const content = String(body.content || body.text || "").trim();

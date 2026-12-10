@@ -1,13 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { query, DEFAULT_ORG_ID } from "@/lib/crm/db";
-import { requireRolePermission } from "@/lib/crm/auth-server";
-import { canDeleteResource, canEditResource } from "@/lib/crm/roles";
+import { getVerifiedActiveSession, requireRolePermission } from "@/lib/crm/auth-server";
+import { canDeleteResource, canEditResource, doesLeadMatchUser } from "@/lib/crm/roles";
 
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const session = await getVerifiedActiveSession(req);
+    if (!session) {
+      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+    }
+
     const { id } = await params;
     const leads = await query(
       `SELECT * FROM "CrmLead" WHERE "id" = $1 AND "organizationId" = $2`,
@@ -15,6 +20,10 @@ export async function GET(
     );
 
     if (leads.length === 0) {
+      return NextResponse.json({ success: false, error: "Lead not found" }, { status: 404 });
+    }
+
+    if (session.role !== "Owner / Admin" && !doesLeadMatchUser(leads[0], session.name)) {
       return NextResponse.json({ success: false, error: "Lead not found" }, { status: 404 });
     }
 

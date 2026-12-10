@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionFromRequest } from "@/lib/crm/auth-server";
+import { requireRolePermission } from "@/lib/crm/auth-server";
+import { canImportData } from "@/lib/crm/roles";
 import { DEFAULT_ORG_ID, ensureCrmSchema, query } from "@/lib/crm/db";
 import { executeBulkImport, type DuplicateStrategy } from "@/lib/crm/bulk-import";
 import { fetchGoogleSheetCsv, parseGoogleSheetUrl } from "@/lib/crm/google-sheets";
@@ -23,8 +24,15 @@ import { upsertBdeKpiRows, upsertSalesKpiRows } from "@/lib/crm/platform/kpi-ser
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    const auth = await requireRolePermission(
+      req,
+      (role) => canImportData(role),
+      "Your role does not have permission to view Google Sheet connections."
+    );
+    if (auth.response) return auth.response;
+
     await ensureCrmSchema();
     const sources = await query(
       `SELECT * FROM "CrmSheetSource" WHERE "organizationId" = $1 ORDER BY "updatedAt" DESC`,
@@ -43,6 +51,13 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = await requireRolePermission(
+      req,
+      (role) => canImportData(role),
+      "Your role does not have permission to sync Google Sheets."
+    );
+    if (auth.response) return auth.response;
+    const session = auth.session;
     await ensureCrmSchema();
     const body = await req.json();
     const action = (body.action || "preview") as "preview" | "sync" | "save";
@@ -142,8 +157,7 @@ export async function POST(req: NextRequest) {
       }
 
       const effectiveName = sourceName || fetched.sheetTitle || `Google Sheet (${fetched.spreadsheetId.slice(0, 8)}…)`;
-      const session = getSessionFromRequest(req);
-      const effectiveActor = session?.name || actor;
+      const effectiveActor = session.name || actor;
       const upsertRes =
         targetType === "sales_kpi"
           ? await upsertSalesKpiRows({ rows: kpiRows, sourceName: effectiveName, actor: effectiveActor, actionType: "Google Sheet KPI Sync" })
@@ -235,8 +249,7 @@ export async function POST(req: NextRequest) {
 
     // action === "sync": import directly into Postgres & persist/update CrmSheetSource
     const effectiveName = sourceName || fetched.sheetTitle || `Google Sheet (${fetched.spreadsheetId.slice(0, 8)}…)`;
-    const session = getSessionFromRequest(req);
-    const effectiveActor = session?.name || actor;
+    const effectiveActor = session.name || actor;
     const summary = await executeBulkImport({
       targetType,
       rows: normalizedRows,
@@ -317,6 +330,13 @@ export async function POST(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
+    const auth = await requireRolePermission(
+      req,
+      (role) => canImportData(role),
+      "Your role does not have permission to remove Google Sheet connections."
+    );
+    if (auth.response) return auth.response;
+
     await ensureCrmSchema();
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
