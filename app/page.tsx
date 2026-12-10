@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { CrmShell } from "@/components/crm-shell";
-import { useLeadStore } from "@/lib/crm/lead-store";
+import { useLeadStore, LEAD_STAGES } from "@/lib/crm/lead-store";
 import { useCandidateStore } from "@/lib/crm/candidate-store";
 import { useJobStore } from "@/lib/crm/job-store";
 import { useTaskStore } from "@/lib/crm/task-store";
 import { useToast } from "@/lib/crm/toast-context";
 import { useAuth } from "@/lib/crm/auth-context";
-import { PIPELINE_STAGES, getInitials, getPillClass } from "@/lib/crm/sample-data";
+import { doesLeadMatchUser } from "@/lib/crm/roles";
+import { getInitials, getPillClass } from "@/lib/crm/sample-data";
 
 export default function DashboardPage() {
   const { leads, isSyncing, dbConnected } = useLeadStore();
@@ -16,31 +17,80 @@ export default function DashboardPage() {
   const { jobs } = useJobStore();
   const { tasks, toggleTask } = useTaskStore();
   const { show } = useToast();
-  const { user, canEditLeads, canEditCandidates } = useAuth();
+  const { user, isAdmin, canEditLeads, canEditCandidates } = useAuth();
   const firstName = user?.name?.split(" ")[0] || "Team";
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
-  const activeLeads = leads.filter((l) => l.stage !== "Not Interested").length;
-  const hotWarmLeads = leads.filter((l) => l.temperature === "Hot" || l.temperature === "Warm").length;
-  const myFirst = firstName.toLowerCase();
-  const myAssignedLeads = user?.name
-    ? leads.filter((l) => {
-        const owners = `${l.salesPerson || ""} ${l.owner || ""} ${l.leadPerson || ""}`.toLowerCase();
-        return owners.includes(user.name.toLowerCase()) || (myFirst.length >= 3 && owners.includes(myFirst));
-      }).length
-    : 0;
+  const visibleLeads = isAdmin
+    ? leads
+    : user?.name
+      ? leads.filter((l) => doesLeadMatchUser(l, user.name))
+      : [];
+
+  const activeLeads = visibleLeads.filter((l) => l.stage !== "Not Interested").length;
+  const hotWarmLeads = visibleLeads.filter((l) => l.temperature === "Hot" || l.temperature === "Warm").length;
+  const myAssignedLeads = user?.name ? leads.filter((l) => doesLeadMatchUser(l, user.name)).length : 0;
   const talentPool = candidates.length;
   const openJobs = jobs.filter((j) => j.status === "Open").length;
-  const placements = candidates.filter((c) => c.stage === "Placed").length + leads.filter((l) => l.stage === "Enrolled").length;
+  const enrolledCount = visibleLeads.filter((l) => l.stage === "Enrolled").length + candidates.filter((c) => c.stage === "Placed").length;
 
   const kpis = [
-    { label: "Active leads", value: activeLeads.toLocaleString(), change: `${myAssignedLeads.toLocaleString()} yours`, up: true, href: "/leads" },
-    { label: "Hot & Warm", value: hotWarmLeads.toLocaleString(), change: `${talentPool} in pool`, up: true, href: "/leads" },
-    { label: "Open job mandates", value: openJobs, change: `${jobs.length} total`, up: true, href: "/jobs" },
-    { label: "Enrolled / Placed", value: placements.toLocaleString(), change: "Live", up: true, href: "/pipeline" },
+    {
+      label: isAdmin ? "Active leads" : "My active leads",
+      value: activeLeads.toLocaleString(),
+      change: `${myAssignedLeads.toLocaleString()} assigned to you`,
+      href: "/leads",
+    },
+    {
+      label: "Hot & Warm leads",
+      value: hotWarmLeads.toLocaleString(),
+      change: `${visibleLeads.length.toLocaleString()} total in scope`,
+      href: "/leads",
+    },
+    {
+      label: "Open job mandates",
+      value: openJobs.toLocaleString(),
+      change: `${talentPool.toLocaleString()} candidates in DB`,
+      href: "/jobs",
+    },
+    {
+      label: "Enrolled / Placed",
+      value: enrolledCount.toLocaleString(),
+      change: `${visibleLeads.filter((l) => l.stage === "Qualified").length.toLocaleString()} qualified`,
+      href: "/pipeline",
+    },
   ];
+
+  // Top live lead stages by real count
+  const stageStats = LEAD_STAGES.map((stage) => ({
+    stage,
+    count: visibleLeads.filter((l) => l.stage === stage).length,
+  }))
+    .filter((s) => s.count > 0)
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 7);
+
+  // Real-time owner breakdown (for Admin) or lead temperature breakdown (for Sales/Sourcer)
+  const ownerStats = (() => {
+    if (isAdmin) {
+      const counts = new Map<string, number>();
+      for (const l of visibleLeads) {
+        const owner = l.salesPerson || l.owner || "Unassigned";
+        counts.set(owner, (counts.get(owner) || 0) + 1);
+      }
+      return Array.from(counts.entries())
+        .map(([label, count]) => ({ label, count }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 6);
+    }
+    const temps = ["Hot", "Warm", "New"];
+    return temps.map((t) => ({
+      label: `${t} Leads`,
+      count: visibleLeads.filter((l) => l.temperature === t).length,
+    }));
+  })();
 
   const pendingTasks = tasks.filter((t) => !t.done);
 
@@ -104,30 +154,35 @@ export default function DashboardPage() {
 
       {/* Main Grid: Pipeline Snapshot & Tasks */}
       <div className="grid g2" style={{ marginBottom: 18 }}>
-        {/* Pipeline Snapshot */}
+        {/* Lead Pipeline Snapshot (Real-Time) */}
         <div className="card">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-            <b>Candidate Pipeline Snapshot</b>
+            <b>Lead Pipeline Snapshot ({visibleLeads.length.toLocaleString()})</b>
             <Link href="/pipeline" style={{ color: "var(--link)", fontSize: 13, fontWeight: 600, textDecoration: "none" }}>
               View Kanban board →
             </Link>
           </div>
-          <div style={{ display: "grid", gap: 8 }}>
-            {PIPELINE_STAGES.map((stage) => {
-              const count = candidates.filter((c) => c.stage === stage).length;
-              const maxCount = Math.max(candidates.length, 1);
-              const pct = Math.round((count / maxCount) * 100);
-              return (
-                <div className="row" key={stage} style={{ padding: "8px 0" }}>
-                  <span style={{ width: 100, fontWeight: 500 }}>{stage}</span>
-                  <div className="bar" style={{ flex: 1, margin: "0 12px" }}>
-                    <i style={{ width: `${Math.max(pct, 6)}%` }} />
+          {stageStats.length === 0 ? (
+            <div className="empty" style={{ padding: "24px 0" }}>
+              <p style={{ color: "var(--mu)", margin: 0 }}>No leads in scope yet.</p>
+            </div>
+          ) : (
+            <div style={{ display: "grid", gap: 8 }}>
+              {stageStats.map(({ stage, count }) => {
+                const maxCount = Math.max(visibleLeads.length, 1);
+                const pct = Math.round((count / maxCount) * 100);
+                return (
+                  <div className="row" key={stage} style={{ padding: "8px 0" }}>
+                    <span style={{ width: 115, fontWeight: 500 }}>{stage}</span>
+                    <div className="bar" style={{ flex: 1, margin: "0 12px" }}>
+                      <i style={{ width: `${Math.max(pct, 4)}%` }} />
+                    </div>
+                    <b style={{ minWidth: 44, textAlign: "right" }}>{count.toLocaleString()}</b>
                   </div>
-                  <b style={{ minWidth: 28, textAlign: "right" }}>{count}</b>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Tasks & Follow-ups */}
@@ -172,57 +227,72 @@ export default function DashboardPage() {
 
       {/* Second Row: Recent Leads & Placements Trend */}
       <div className="grid g2">
-        {/* Hot Leads */}
+        {/* Recent Prospect Leads (Real-Time) */}
         <div className="card">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-            <b>Active Prospect Leads</b>
+            <b>Recent Prospect Leads</b>
             <Link href="/leads" style={{ color: "var(--link)", fontSize: 13, fontWeight: 600, textDecoration: "none" }}>
               Manage leads →
             </Link>
           </div>
-          <div style={{ display: "grid", gap: 6 }}>
-            {leads.slice(0, 4).map((l) => (
-              <div key={l.id} className="row" style={{ padding: "8px 0" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <span className="av">{getInitials(l.name)}</span>
-                  <div>
-                    <Link href={`/leads/${l.id}`} style={{ fontWeight: 600, color: "inherit", textDecoration: "none" }}>
-                      {l.name}
-                    </Link>
-                    <div style={{ color: "var(--mu)", fontSize: 12 }}>
-                      {l.company} · {l.owner}
+          {visibleLeads.length === 0 ? (
+            <div className="empty" style={{ padding: "24px 0" }}>
+              <p style={{ color: "var(--mu)", margin: 0 }}>No assigned leads yet.</p>
+            </div>
+          ) : (
+            <div style={{ display: "grid", gap: 6 }}>
+              {visibleLeads.slice(0, 5).map((l) => (
+                <div key={l.id} className="row" style={{ padding: "8px 0" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <span className="av">{getInitials(l.name)}</span>
+                    <div>
+                      <Link href={`/leads/${l.id}`} style={{ fontWeight: 600, color: "inherit", textDecoration: "none" }}>
+                        {l.name}
+                      </Link>
+                      <div style={{ color: "var(--mu)", fontSize: 12 }}>
+                        {l.technology || l.company} · {l.salesPerson || l.owner}
+                      </div>
                     </div>
                   </div>
+                  <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                    <span className={`pill ${getPillClass(l.temperature)}`}>{l.temperature}</span>
+                    <span className={`pill ${getPillClass(l.stage)}`}>{l.stage}</span>
+                  </div>
                 </div>
-                <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                  <span className={`pill ${getPillClass(l.temperature)}`}>{l.temperature}</span>
-                  <span className={`pill ${getPillClass(l.stage)}`}>{l.stage}</span>
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
 
-        {/* Placements Trend */}
+        {/* Real-Time Sales / Lead Temperature Distribution */}
         <div className="card">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-            <b>Monthly Placements Trend</b>
-            <span className="pill ok">+25% vs last month</span>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+            <b>{isAdmin ? "Leads by Sales Owner" : "My Leads by Temperature"}</b>
+            <Link href="/kpi" style={{ color: "var(--link)", fontSize: 13, fontWeight: 600, textDecoration: "none" }}>
+              KPI Reports →
+            </Link>
           </div>
-          <p style={{ color: "var(--mu)", fontSize: 12, margin: "0 0 12px" }}>
-            Monthly staffing hires across client accounts.
-          </p>
-          <svg viewBox="0 0 300 110" width="100%" style={{ marginTop: 6 }}>
-            <polyline
-              fill="none"
-              stroke="#F26A21"
-              strokeWidth="3.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              points="0,90 50,75 100,80 150,50 200,55 250,30 300,18"
-            />
-            <polyline fill="none" stroke="var(--bd)" strokeWidth="1" strokeDasharray="4" points="0,105 300,105" />
-          </svg>
+          {ownerStats.length === 0 ? (
+            <div className="empty" style={{ padding: "24px 0" }}>
+              <p style={{ color: "var(--mu)", margin: 0 }}>No lead data available.</p>
+            </div>
+          ) : (
+            <div style={{ display: "grid", gap: 8 }}>
+              {ownerStats.map(({ label, count }) => {
+                const maxCount = Math.max(visibleLeads.length, 1);
+                const pct = Math.round((count / maxCount) * 100);
+                return (
+                  <div className="row" key={label} style={{ padding: "8px 0" }}>
+                    <span style={{ width: 120, fontWeight: 600 }}>{label}</span>
+                    <div className="bar" style={{ flex: 1, margin: "0 12px" }}>
+                      <i style={{ width: `${Math.max(pct, 4)}%` }} />
+                    </div>
+                    <b style={{ minWidth: 50, textAlign: "right" }}>{count.toLocaleString()}</b>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
     </CrmShell>

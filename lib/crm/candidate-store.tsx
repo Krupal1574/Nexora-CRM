@@ -116,7 +116,7 @@ export function useCandidateStore() {
 
 export function CandidateStoreProvider({ children }: { children: ReactNode }) {
   const { user, isLoading: authLoading } = useAuth();
-  const [candidates, setCandidates] = useState<CrmCandidate[]>(INITIAL_CANDIDATES);
+  const [candidates, setCandidates] = useState<CrmCandidate[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
   const [dbConnected, setDbConnected] = useState(false);
   const syncInFlightRef = useRef(false);

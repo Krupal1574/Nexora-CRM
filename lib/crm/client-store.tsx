@@ -59,7 +59,7 @@ export function useClientStore() {
 
 export function ClientStoreProvider({ children }: { children: ReactNode }) {
   const { user, isLoading: authLoading } = useAuth();
-  const [clients, setClients] = useState<CrmClient[]>(INITIAL_CLIENTS);
+  const [clients, setClients] = useState<CrmClient[]>([]);
 
   useEffect(() => {
     if (authLoading || !user) return;
@@ -68,7 +68,7 @@ export function ClientStoreProvider({ children }: { children: ReactNode }) {
       .then((res) => res.json())
       .then((data) => {
         if (!mounted) return;
-        if (data.success && Array.isArray(data.clients) && data.clients.length > 0) {
+        if (data.success && Array.isArray(data.clients)) {
           const mapped: CrmClient[] = data.clients.map((c: any) => ({
             id: c.id,
             name: c.name,

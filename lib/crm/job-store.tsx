@@ -55,7 +55,7 @@ export function useJobStore() {
 
 export function JobStoreProvider({ children }: { children: ReactNode }) {
   const { user, isLoading: authLoading } = useAuth();
-  const [jobs, setJobs] = useState<CrmJob[]>(INITIAL_JOBS);
+  const [jobs, setJobs] = useState<CrmJob[]>([]);
 
   useEffect(() => {
     if (authLoading || !user) return;
@@ -64,7 +64,7 @@ export function JobStoreProvider({ children }: { children: ReactNode }) {
       .then((res) => res.json())
       .then((data) => {
         if (!mounted) return;
-        if (data.success && Array.isArray(data.jobs) && data.jobs.length > 0) {
+        if (data.success && Array.isArray(data.jobs)) {
           const mapped: CrmJob[] = data.jobs.map((j: any) => ({
             id: j.id,
             title: j.title,

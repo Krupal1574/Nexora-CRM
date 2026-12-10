@@ -128,7 +128,7 @@ export function useTaskStore() {
 
 export function TaskStoreProvider({ children }: { children: ReactNode }) {
   const { user, isLoading: authLoading } = useAuth();
-  const [tasks, setTasks] = useState<CrmTask[]>(INITIAL_TASKS);
+  const [tasks, setTasks] = useState<CrmTask[]>([]);
 
   useEffect(() => {
     if (authLoading || !user) return;
@@ -137,7 +137,7 @@ export function TaskStoreProvider({ children }: { children: ReactNode }) {
       .then((res) => res.json())
       .then((data) => {
         if (!mounted) return;
-        if (data.success && Array.isArray(data.tasks) && data.tasks.length > 0) {
+        if (data.success && Array.isArray(data.tasks)) {
           const mapped: CrmTask[] = data.tasks.map((t: any) => ({
             id: t.id,
             text: t.text || "Untitled Task",
