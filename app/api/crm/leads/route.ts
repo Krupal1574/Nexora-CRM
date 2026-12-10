@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { DEFAULT_ORG_ID, ensureCrmSchema, query } from "@/lib/crm/db";
 import { getVerifiedActiveSession, requireRolePermission } from "@/lib/crm/auth-server";
 import { canDeleteResource, canEditResource } from "@/lib/crm/roles";
+import { checkRateLimit } from "@/lib/crm/rate-limit";
 import { normalizeEmail, normalizeLinkedin, normalizePhone } from "@/lib/crm/duplicates";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +27,14 @@ export async function GET(req: NextRequest) {
     const params: any[] = [DEFAULT_ORG_ID];
 
     if (session.role !== "Owner / Admin") {
+      const rate = checkRateLimit(`leads_read:${session.id}`, 60, 60 * 1000);
+      if (!rate.allowed) {
+        return NextResponse.json(
+          { success: false, error: `Rate limit exceeded. Retry in ${rate.retryAfterSec}s.` },
+          { status: 429 }
+        );
+      }
+
       const fullName = (session.name || "").trim().toLowerCase();
       const firstName = fullName.replace(/\./g, "").split(/\s+/)[0] || "";
       if (!fullName) {

@@ -1885,3 +1885,76 @@ tr:last-child td { border: 0; }
   color: var(--mu);
   background: color-mix(in srgb, var(--bg) 55%, transparent);
 }
+
+
+/* ─── Anti-Theft / Data Loss Prevention (DLP) ─── */
+body.dlp-protected .tbl,
+body.dlp-protected .table-card,
+body.dlp-protected .board,
+body.dlp-protected .lead-detail-grid,
+body.dlp-protected .card {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+body.dlp-protected input,
+body.dlp-protected textarea,
+body.dlp-protected select {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.dlp-watermark {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 90;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 80px 40px;
+  align-content: space-around;
+  justify-items: center;
+  opacity: 0.045;
+  transform: rotate(-22deg) scale(1.25);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--tx);
+  white-space: nowrap;
+}
+
+.dlp-blur-shield {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(15, 23, 35, 0.92);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+}
+
+.dlp-print-block {
+  display: none;
+}
+
+@media print {
+  body.dlp-protected .app-shell > *:not(.dlp-print-block) {
+    display: none !important;
+  }
+  body.dlp-protected .dlp-print-block {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    min-height: 60vh;
+    font-size: 18px;
+    font-weight: 700;
+    text-align: center;
+    padding: 40px;
+  }
+}

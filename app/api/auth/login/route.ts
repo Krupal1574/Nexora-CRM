@@ -9,6 +9,7 @@ import {
   type UserRole,
 } from "@/lib/crm/auth-server";
 import { query } from "@/lib/crm/db";
+import { checkRateLimit } from "@/lib/crm/rate-limit";
 import { sendSecurityAlert } from "@/lib/crm/mailer";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +24,14 @@ export async function POST(req: NextRequest) {
 
     const ipAddress = req.headers.get("x-forwarded-for") || req.headers.get("x-real-ip") || "";
     const userAgent = req.headers.get("user-agent") || "";
+
+    const rate = checkRateLimit(`login:${ipAddress || "unknown"}:${email}`, 12, 5 * 60 * 1000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { success: false, error: `Too many login attempts. Please wait ${rate.retryAfterSec}s.` },
+        { status: 429 }
+      );
+    }
 
     if (!email || !email.includes("@")) {
       return NextResponse.json({ success: false, error: "Please enter a valid work email address." }, { status: 400 });
