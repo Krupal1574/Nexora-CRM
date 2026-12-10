@@ -7,6 +7,7 @@ import { useLeadStore, LEAD_STAGES, type CrmLead, type LeadStage } from "@/lib/c
 import { useToast } from "@/lib/crm/toast-context";
 import { getInitials, getPillClass } from "@/lib/crm/sample-data";
 import { Modal, useConfirm } from "@/components/ui";
+import { QuickSheetModal } from "@/components/quick-sheet-modal";
 import { useAuth } from "@/lib/crm/auth-context";
 import { doesLeadMatchUser } from "@/lib/crm/roles";
 
@@ -125,6 +126,7 @@ export default function LeadsPage() {
 
   // Create modal state with exact staffing fields
   const [showCreate, setShowCreate] = useState(false);
+  const [showQuickSheet, setShowQuickSheet] = useState(false);
   const [form, setForm] = useState({
     date: new Date().toISOString().split("T")[0],
     location: "USA",
@@ -317,13 +319,13 @@ export default function LeadsPage() {
       experience: form.experience.trim(),
       leadType: form.leadType,
       leadSource: form.leadSource,
-      leadPerson: form.leadPerson,
-      salesPerson: form.salesPerson,
+      leadPerson: isAdmin ? form.leadPerson : user?.name || "Team",
+      salesPerson: isAdmin ? form.salesPerson : "Unassigned",
       technology: form.technology.trim(),
       accountRef: form.accountRef.trim(),
       remark: form.remark.trim(),
       company: form.accountRef || form.technology || "Independent Candidate",
-      owner: form.salesPerson,
+      owner: isAdmin ? form.salesPerson : "Unassigned",
       stage: form.stage || "New Lead",
       tags: [form.technology, form.visaStatus, form.location].filter(Boolean) as string[],
     });
@@ -537,9 +539,14 @@ export default function LeadsPage() {
             </Link>
           )}
           {canEditLeads && (
-            <button className="btn" onClick={() => setShowCreate(true)}>
-              + New Lead
-            </button>
+            <>
+              <button className="btn ghost" onClick={() => setShowQuickSheet(true)} title="Add multiple leads in an Excel / Google Sheets-style grid">
+                ⊞ Quick Sheet Entry
+              </button>
+              <button className="btn" onClick={() => setShowCreate(true)}>
+                + New Lead
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -714,11 +721,11 @@ export default function LeadsPage() {
                 Select all {filtered.length.toLocaleString()} filtered
               </button>
             )}
-            {canEditLeads && (
+            {canEditLeads && isAdmin && (
               <button
                 className="btn navy"
                 onClick={() => setShowBulkAssign(true)}
-                title="Assign selected leads to user"
+                title="Assign selected leads to user (Admin Only)"
               >
                 👤 Assign {selected.size.toLocaleString()} selected
               </button>
@@ -880,50 +887,58 @@ export default function LeadsPage() {
                             <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
                               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                                 <span style={{ color: "var(--mu)", fontSize: 11, minWidth: 46 }}>Sourcer:</span>
-                                <select
-                                  value={lead.leadPerson || "Yatri"}
-                                  onChange={(e) => handleAssignLeadPerson(lead.id, e.target.value)}
-                                  style={{
-                                    fontSize: 11.5,
-                                    padding: "3px 6px",
-                                    width: "auto",
-                                    borderRadius: 6,
-                                    background: "var(--bg)",
-                                    border: "1px solid var(--bd)",
-                                    cursor: "pointer",
-                                  }}
-                                  title="Assign Lead Sourcer"
-                                >
-                                  {leadPersonOptions.map((p) => (
-                                    <option key={p} value={p}>
-                                      {p}
-                                    </option>
-                                  ))}
-                                </select>
+                                {isAdmin ? (
+                                  <select
+                                    value={lead.leadPerson || "Yatri"}
+                                    onChange={(e) => handleAssignLeadPerson(lead.id, e.target.value)}
+                                    style={{
+                                      fontSize: 11.5,
+                                      padding: "3px 6px",
+                                      width: "auto",
+                                      borderRadius: 6,
+                                      background: "var(--bg)",
+                                      border: "1px solid var(--bd)",
+                                      cursor: "pointer",
+                                    }}
+                                    title="Assign Lead Sourcer"
+                                  >
+                                    {leadPersonOptions.map((p) => (
+                                      <option key={p} value={p}>
+                                        {p}
+                                      </option>
+                                    ))}
+                                  </select>
+                                ) : (
+                                  <span style={{ fontSize: 12 }}>{lead.leadPerson || "—"}</span>
+                                )}
                               </div>
                               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                                 <span style={{ color: "var(--mu)", fontSize: 11, minWidth: 46 }}>Sales:</span>
-                                <select
-                                  value={lead.salesPerson || lead.owner || "Krupal P."}
-                                  onChange={(e) => handleAssignSalesPerson(lead.id, e.target.value)}
-                                  style={{
-                                    fontSize: 11.5,
-                                    padding: "3px 6px",
-                                    width: "auto",
-                                    borderRadius: 6,
-                                    background: "var(--bg)",
-                                    border: "1px solid var(--bd)",
-                                    fontWeight: 700,
-                                    cursor: "pointer",
-                                  }}
-                                  title="Assign Sales Person / Owner"
-                                >
-                                  {salesPersonOptions.map((p) => (
-                                    <option key={p} value={p}>
-                                      {p}
-                                    </option>
-                                  ))}
-                                </select>
+                                {isAdmin ? (
+                                  <select
+                                    value={lead.salesPerson || lead.owner || "Krupal P."}
+                                    onChange={(e) => handleAssignSalesPerson(lead.id, e.target.value)}
+                                    style={{
+                                      fontSize: 11.5,
+                                      padding: "3px 6px",
+                                      width: "auto",
+                                      borderRadius: 6,
+                                      background: "var(--bg)",
+                                      border: "1px solid var(--bd)",
+                                      fontWeight: 700,
+                                      cursor: "pointer",
+                                    }}
+                                    title="Assign Sales Person / Owner"
+                                  >
+                                    {salesPersonOptions.map((p) => (
+                                      <option key={p} value={p}>
+                                        {p}
+                                      </option>
+                                    ))}
+                                  </select>
+                                ) : (
+                                  <span style={{ fontSize: 12, fontWeight: 700 }}>{lead.salesPerson || lead.owner || "Unassigned"}</span>
+                                )}
                               </div>
                             </div>
                           </td>
@@ -1396,30 +1411,32 @@ export default function LeadsPage() {
               </div>
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-              <div>
-                <label style={{ fontSize: 12, fontWeight: 600, display: "block", marginBottom: 4 }}>Lead Person (Sourcer)</label>
-                <select
-                  value={form.leadPerson}
-                  onChange={(e) => setForm({ ...form, leadPerson: e.target.value })}
-                >
-                  {leadPersonOptions.map((p) => (
-                    <option key={p} value={p}>{p}</option>
-                  ))}
-                </select>
+            {isAdmin && (
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                <div>
+                  <label style={{ fontSize: 12, fontWeight: 600, display: "block", marginBottom: 4 }}>Lead Person (Sourcer)</label>
+                  <select
+                    value={form.leadPerson}
+                    onChange={(e) => setForm({ ...form, leadPerson: e.target.value })}
+                  >
+                    {leadPersonOptions.map((p) => (
+                      <option key={p} value={p}>{p}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label style={{ fontSize: 12, fontWeight: 600, display: "block", marginBottom: 4 }}>Sales Person (Owner)</label>
+                  <select
+                    value={form.salesPerson}
+                    onChange={(e) => setForm({ ...form, salesPerson: e.target.value })}
+                  >
+                    {salesPersonOptions.map((p) => (
+                      <option key={p} value={p}>{p}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
-              <div>
-                <label style={{ fontSize: 12, fontWeight: 600, display: "block", marginBottom: 4 }}>Sales Person (Owner)</label>
-                <select
-                  value={form.salesPerson}
-                  onChange={(e) => setForm({ ...form, salesPerson: e.target.value })}
-                >
-                  {salesPersonOptions.map((p) => (
-                    <option key={p} value={p}>{p}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
+            )}
 
             <div>
               <label style={{ fontSize: 12, fontWeight: 600, display: "block", marginBottom: 4 }}>Initial Lead Stage</label>
@@ -1517,6 +1534,15 @@ export default function LeadsPage() {
           </div>
         </form>
       </Modal>
+
+      <QuickSheetModal
+        open={showQuickSheet}
+        onClose={() => setShowQuickSheet(false)}
+        isAdmin={isAdmin}
+        userName={user?.name || "Team"}
+        salesPersonOptions={salesPersonOptions}
+        leadPersonOptions={leadPersonOptions}
+      />
 
       <ConfirmDialog />
     </CrmShell>

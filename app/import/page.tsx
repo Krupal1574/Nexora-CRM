@@ -97,7 +97,7 @@ function escapeCsvCell(val: unknown): string {
 
 export default function ImportExportPage() {
   const { show } = useToast();
-  const { user, canImport, canExport, isLoading: authLoading } = useAuth();
+  const { user, isAdmin, canImport, canExport, isLoading: authLoading } = useAuth();
   const { leads, bulkImportLeads, refreshLeads, dbConnected } = useLeadStore();
   const { candidates, bulkImportCandidates, refreshCandidates } = useCandidateStore();
 
@@ -903,7 +903,7 @@ export default function ImportExportPage() {
                   </div>
                 )}
 
-                {targetType === "leads" && (
+                {targetType === "leads" && isAdmin && (
                   <div
                     className="card"
                     style={{

@@ -64,10 +64,29 @@ export async function PATCH(
       "date",
     ];
 
+    const isAdminUser = auth.session.role === "Owner / Admin";
+    if (
+      !isAdminUser &&
+      (body.owner !== undefined || body.salesPerson !== undefined || body.leadPerson !== undefined)
+    ) {
+      const hasOtherUpdates = allowedFields.some(
+        (f) => f !== "owner" && f !== "salesPerson" && f !== "leadPerson" && body[f] !== undefined
+      );
+      if (!hasOtherUpdates) {
+        return NextResponse.json(
+          { success: false, error: "Forbidden: Only Owner / Admin can assign leads." },
+          { status: 403 }
+        );
+      }
+    }
+
     const updates: string[] = [];
     const values: any[] = [];
 
     for (const field of allowedFields) {
+      if (!isAdminUser && (field === "owner" || field === "salesPerson" || field === "leadPerson")) {
+        continue;
+      }
       if (body[field] !== undefined) {
         values.push(body[field]);
         updates.push(`"${field}" = $${values.length}`);
