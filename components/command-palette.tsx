@@ -6,6 +6,7 @@ import { useLeadStore } from "@/lib/crm/lead-store";
 import { useCandidateStore } from "@/lib/crm/candidate-store";
 import { useJobStore } from "@/lib/crm/job-store";
 import { useAuth } from "@/lib/crm/auth-context";
+import { doesLeadMatchUser } from "@/lib/crm/roles";
 
 interface PaletteItem {
   id: string;
@@ -62,11 +63,7 @@ export function CommandPalette({
     const visibleLeads = isAdmin
       ? leads
       : user?.name
-        ? leads.filter((l) => {
-            const first = user.name.split(" ")[0]?.toLowerCase() || "";
-            const owners = `${l.salesPerson || ""} ${l.owner || ""} ${l.leadPerson || ""}`.toLowerCase();
-            return owners.includes(user.name.toLowerCase()) || (first.length >= 3 && owners.includes(first));
-          })
+        ? leads.filter((l) => doesLeadMatchUser(l, user.name))
         : [];
 
     const leadMatches: PaletteItem[] = (q

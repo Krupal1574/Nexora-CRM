@@ -168,3 +168,31 @@ export function computeInitials(name: string): string {
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
+
+export function doesLeadMatchUser(
+  lead: { salesPerson?: string; owner?: string; leadPerson?: string },
+  userName?: string | null
+): boolean {
+  if (!userName) return false;
+  const target = userName.trim().toLowerCase().replace(/\./g, "");
+  if (!target) return false;
+  const targetParts = target.split(/\s+/).filter(Boolean);
+  const targetFirst = targetParts[0] || "";
+  const targetKey = targetParts.length >= 2 ? `${targetParts[0]} ${targetParts[targetParts.length - 1][0]}` : "";
+
+  const candidates = [lead.salesPerson, lead.owner, lead.leadPerson]
+    .map((v) => (v || "").trim().toLowerCase().replace(/\./g, ""))
+    .filter(Boolean);
+
+  return candidates.some((cand) => {
+    if (cand === target) return true;
+    const candParts = cand.split(/\s+/).filter(Boolean);
+    const candFirst = candParts[0] || "";
+    const candKey = candParts.length >= 2 ? `${candParts[0]} ${candParts[candParts.length - 1][0]}` : "";
+    if (targetKey && candKey && targetKey === candKey) return true;
+    if (targetFirst && candFirst && targetFirst === candFirst && (targetParts.length === 1 || candParts.length === 1)) {
+      return true;
+    }
+    return false;
+  });
+}

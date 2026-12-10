@@ -8,6 +8,7 @@ import { useToast } from "@/lib/crm/toast-context";
 import { getInitials, getPillClass } from "@/lib/crm/sample-data";
 import { Modal, useConfirm } from "@/components/ui";
 import { useAuth } from "@/lib/crm/auth-context";
+import { doesLeadMatchUser } from "@/lib/crm/roles";
 
 type ViewMode = "list" | "kanban";
 
@@ -24,31 +25,6 @@ function getVisaBadgeClass(visa?: string) {
   if (v.includes("h1b") || v.includes("h-1b")) return "visa-badge h1b";
   if (v.includes("gc") || v.includes("green") || v.includes("citizen") || v.includes("pr")) return "visa-badge gc";
   return "visa-badge";
-}
-
-function doesLeadMatchUser(lead: CrmLead, userName?: string): boolean {
-  if (!userName) return false;
-  const target = userName.trim().toLowerCase().replace(/\./g, "");
-  if (!target) return false;
-  const targetParts = target.split(/\s+/).filter(Boolean);
-  const targetFirst = targetParts[0] || "";
-  const targetKey = targetParts.length >= 2 ? `${targetParts[0]} ${targetParts[targetParts.length - 1][0]}` : "";
-
-  const candidates = [lead.salesPerson, lead.owner, lead.leadPerson]
-    .map((v) => (v || "").trim().toLowerCase().replace(/\./g, ""))
-    .filter(Boolean);
-
-  return candidates.some((cand) => {
-    if (cand === target) return true;
-    const candParts = cand.split(/\s+/).filter(Boolean);
-    const candFirst = candParts[0] || "";
-    const candKey = candParts.length >= 2 ? `${candParts[0]} ${candParts[candParts.length - 1][0]}` : "";
-    if (targetKey && candKey && targetKey === candKey) return true;
-    if (targetFirst && candFirst && targetFirst === candFirst && (targetParts.length === 1 || candParts.length === 1)) {
-      return true;
-    }
-    return false;
-  });
 }
 
 export default function LeadsPage() {

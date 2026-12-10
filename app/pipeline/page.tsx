@@ -1,31 +1,69 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { CrmShell } from "@/components/crm-shell";
 import { useLeadStore, LEAD_STAGES, type CrmLead, type LeadStage } from "@/lib/crm/lead-store";
 import { useCandidateStore, type PipelineStage } from "@/lib/crm/candidate-store";
 import { useToast } from "@/lib/crm/toast-context";
+import { useAuth } from "@/lib/crm/auth-context";
+import { doesLeadMatchUser } from "@/lib/crm/roles";
 import { PIPELINE_STAGES, getInitials, getPillClass } from "@/lib/crm/sample-data";
 
 export default function PipelinePage() {
   const leadStore = useLeadStore();
   const candStore = useCandidateStore();
   const { show } = useToast();
+  const { user, isAdmin, canEditLeads, canEditCandidates } = useAuth();
 
   const [activeBoard, setActiveBoard] = useState<"leads" | "candidates">("leads");
+  const [viewScope, setViewScope] = useState<"mine" | "all">("all");
+  const [scopeInitialized, setScopeInitialized] = useState(false);
+  const [filterOwner, setFilterOwner] = useState<string>("All");
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [colLimits, setColLimits] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    if (!scopeInitialized && user) {
+      setViewScope(isAdmin ? "all" : "mine");
+      setScopeInitialized(true);
+    }
+  }, [user, isAdmin, scopeInitialized]);
+
+  const scopedLeads = useMemo(() => {
+    let list = leadStore.leads;
+    if (!isAdmin || viewScope === "mine") {
+      if (!user?.name) return [];
+      list = list.filter((l) => doesLeadMatchUser(l, user.name));
+    }
+    if (isAdmin && filterOwner !== "All") {
+      list = list.filter((l) => (l.salesPerson || l.owner || "") === filterOwner);
+    }
+    return list;
+  }, [leadStore.leads, isAdmin, viewScope, user?.name, filterOwner]);
+
+  const ownerOptions = useMemo(() => {
+    const set = new Set<string>();
+    leadStore.leads.forEach((l) => {
+      if (l.salesPerson?.trim()) set.add(l.salesPerson.trim());
+    });
+    return Array.from(set).sort();
+  }, [leadStore.leads]);
+
+  const myAssignedCount = useMemo(
+    () => (user?.name ? leadStore.leads.filter((l) => doesLeadMatchUser(l, user.name)).length : 0),
+    [leadStore.leads, user?.name]
+  );
 
   const leadsByStage = useMemo(() => {
     const grouped: Record<string, CrmLead[]> = {};
     for (const stage of LEAD_STAGES) grouped[stage] = [];
-    for (const l of leadStore.leads) {
+    for (const l of scopedLeads) {
       if (!grouped[l.stage]) grouped[l.stage] = [];
       grouped[l.stage].push(l);
     }
     return grouped;
-  }, [leadStore.leads]);
+  }, [scopedLeads]);
 
   // Drag handlers for Leads
   const handleLeadDragStart = (e: React.DragEvent, id: string) => {
@@ -36,11 +74,16 @@ export default function PipelinePage() {
 
   const handleLeadDrop = (e: React.DragEvent, targetStage: LeadStage) => {
     e.preventDefault();
+    if (!canEditLeads) {
+      show("Your role is read-only for leads.");
+      setDraggedId(null);
+      return;
+    }
     const id = e.dataTransfer.getData("text/plain") || draggedId;
     if (!id) return;
     const lead = leadStore.getLead(id);
     if (lead && lead.stage !== targetStage) {
-      leadStore.changeStage(id, targetStage, "Krupal P.");
+      leadStore.changeStage(id, targetStage, user?.name || "Team");
       show(`Moved ${lead.name} to ${targetStage}`);
     }
     setDraggedId(null);
@@ -55,11 +98,16 @@ export default function PipelinePage() {
 
   const handleCandDrop = (e: React.DragEvent, targetStage: PipelineStage) => {
     e.preventDefault();
+    if (!canEditCandidates) {
+      show("Your role is read-only for candidates.");
+      setDraggedId(null);
+      return;
+    }
     const id = e.dataTransfer.getData("text/plain") || draggedId;
     if (!id) return;
     const cand = candStore.getCandidate(id);
     if (cand && cand.stage !== targetStage) {
-      candStore.changeStage(id, targetStage, "Krupal P.");
+      candStore.changeStage(id, targetStage, user?.name || "Team");
       show(`Moved ${cand.name} to ${targetStage}`);
     }
     setDraggedId(null);
@@ -78,17 +126,17 @@ export default function PipelinePage() {
           <h1>{activeBoard === "leads" ? "Leads Pipeline Board" : "Talent Pipeline Board"}</h1>
           <p className="page-sub">
             {activeBoard === "leads"
-              ? `Manage ${leadStore.leads.length} leads across 16 sourcing stages.`
+              ? `Showing ${scopedLeads.length.toLocaleString()} ${!isAdmin || viewScope === "mine" ? "assigned " : ""}leads across 16 sourcing stages.`
               : `Manage ${candStore.candidates.length} candidates across recruitment stages.`}
           </p>
         </div>
-        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <div className="view-toggle">
             <button
               className={activeBoard === "leads" ? "active" : ""}
               onClick={() => setActiveBoard("leads")}
             >
-              Leads Pipeline ({leadStore.leads.length})
+              Leads Pipeline ({scopedLeads.length.toLocaleString()})
             </button>
             <button
               className={activeBoard === "candidates" ? "active" : ""}
@@ -112,6 +160,42 @@ export default function PipelinePage() {
       {/* LEADS PIPELINE (16 Stages in order) */}
       {activeBoard === "leads" && (
         <>
+          {/* Scope & Owner Filter Bar */}
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 10 }}>
+            <div className="view-toggle">
+              <button
+                className={!isAdmin || viewScope === "mine" ? "active" : ""}
+                onClick={() => setViewScope("mine")}
+                title="Show only leads assigned to you"
+              >
+                👤 My Assigned ({myAssignedCount.toLocaleString()})
+              </button>
+              {isAdmin && (
+                <button
+                  className={viewScope === "all" ? "active" : ""}
+                  onClick={() => setViewScope("all")}
+                  title="Show all team leads"
+                >
+                  🌐 All Leads ({leadStore.leads.length.toLocaleString()})
+                </button>
+              )}
+            </div>
+            {isAdmin && (
+              <select
+                value={filterOwner}
+                onChange={(e) => setFilterOwner(e.target.value)}
+                style={{ width: "auto" }}
+              >
+                <option value="All">All Sales Owners</option>
+                {ownerOptions.map((o) => (
+                  <option key={o} value={o}>
+                    Sales: {o}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+
           {/* Quick Jump Bar */}
           <div style={{ marginBottom: 12, display: "flex", gap: 6, overflowX: "auto", paddingBottom: 6 }}>
             <span style={{ fontSize: 12, color: "var(--mu)", alignSelf: "center", whiteSpace: "nowrap", marginRight: 4 }}>
