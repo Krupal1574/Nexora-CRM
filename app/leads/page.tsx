@@ -103,6 +103,8 @@ export default function LeadsPage() {
   const [filterLeadPerson, setFilterLeadPerson] = useState<string>("All");
   const [filterLeadSource, setFilterLeadSource] = useState<string>("All");
   const [filterVisaStatus, setFilterVisaStatus] = useState<string>("All");
+  const [filterDateFrom, setFilterDateFrom] = useState<string>("");
+  const [filterDateTo, setFilterDateTo] = useState<string>("");
   const [sortBy, setSortBy] = useState<"date" | "name" | "technology">("date");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [isBulkDeleting, setIsBulkDeleting] = useState(false);
@@ -232,6 +234,15 @@ export default function LeadsPage() {
     if (filterVisaStatus !== "All") {
       list = list.filter((l) => (l.visaStatus || "") === filterVisaStatus);
     }
+    if (filterDateFrom || filterDateTo) {
+      list = list.filter((l) => {
+        const leadDate = (l.date || l.createdAt || "").slice(0, 10);
+        if (!leadDate) return false;
+        if (filterDateFrom && leadDate < filterDateFrom) return false;
+        if (filterDateTo && leadDate > filterDateTo) return false;
+        return true;
+      });
+    }
 
     return [...list].sort((a, b) => {
       if (sortBy === "name") return a.name.localeCompare(b.name);
@@ -248,6 +259,8 @@ export default function LeadsPage() {
     filterLeadPerson,
     filterLeadSource,
     filterVisaStatus,
+    filterDateFrom,
+    filterDateTo,
     sortBy,
   ]);
 
@@ -263,6 +276,8 @@ export default function LeadsPage() {
     filterLeadPerson,
     filterLeadSource,
     filterVisaStatus,
+    filterDateFrom,
+    filterDateTo,
     sortBy,
     pageSize,
   ]);
@@ -588,6 +603,8 @@ export default function LeadsPage() {
           filterLeadPerson !== "All" ||
           filterLeadSource !== "All" ||
           filterVisaStatus !== "All" ||
+          filterDateFrom !== "" ||
+          filterDateTo !== "" ||
           search.trim() !== "") && (
           <button
             className="btn ghost"
@@ -600,6 +617,8 @@ export default function LeadsPage() {
               setFilterLeadPerson("All");
               setFilterLeadSource("All");
               setFilterVisaStatus("All");
+              setFilterDateFrom("");
+              setFilterDateTo("");
             }}
           >
             ✕ Clear Filters ({filtered.length.toLocaleString()} shown)
@@ -671,6 +690,25 @@ export default function LeadsPage() {
             </option>
           ))}
         </select>
+        <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+          <input
+            type="date"
+            value={filterDateFrom}
+            onChange={(e) => setFilterDateFrom(e.target.value)}
+            title="From Date"
+            aria-label="Filter leads from date"
+            style={{ width: "auto" }}
+          />
+          <span style={{ color: "var(--mu)", fontSize: 12 }}>to</span>
+          <input
+            type="date"
+            value={filterDateTo}
+            onChange={(e) => setFilterDateTo(e.target.value)}
+            title="To Date"
+            aria-label="Filter leads to date"
+            style={{ width: "auto" }}
+          />
+        </div>
         <select value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)}>
           <option value="date">Date (Newest first)</option>
           <option value="name">Candidate Name A-Z</option>
