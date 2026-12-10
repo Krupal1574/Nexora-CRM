@@ -166,6 +166,15 @@ export default function LeadsPage() {
     stage: "New Lead" as LeadStage,
   });
 
+  // Scope leads: non-admins only see leads assigned to them; admins can toggle My Assigned vs All Leads
+  const scopedLeads = useMemo(() => {
+    if (!isAdmin || viewScope === "mine") {
+      if (!user?.name) return [];
+      return store.leads.filter((l) => doesLeadMatchUser(l, user.name));
+    }
+    return store.leads;
+  }, [store.leads, isAdmin, viewScope, user?.name]);
+
   // Extract locations, sources, visa statuses, stage counts & user-assigned count in one pass
   const { locations, leadSources, visaStatuses, stageCounts, myAssignedCount } = useMemo(() => {
     const locs = new Set<string>();
@@ -174,11 +183,13 @@ export default function LeadsPage() {
     const counts: Record<string, number> = {};
     let mineCount = 0;
     for (const l of store.leads) {
+      if (user?.name && doesLeadMatchUser(l, user.name)) mineCount++;
+    }
+    for (const l of scopedLeads) {
       if (l.location) locs.add(l.location);
       if (l.leadSource || l.source) srcs.add((l.leadSource || l.source || "").trim());
       if (l.visaStatus) visas.add(l.visaStatus.trim());
       counts[l.stage] = (counts[l.stage] || 0) + 1;
-      if (user?.name && doesLeadMatchUser(l, user.name)) mineCount++;
     }
     return {
       locations: Array.from(locs).sort(),
@@ -187,14 +198,11 @@ export default function LeadsPage() {
       stageCounts: counts,
       myAssignedCount: mineCount,
     };
-  }, [store.leads, user?.name]);
+  }, [store.leads, scopedLeads, user?.name]);
 
   // Filtered & sorted leads
   const filtered = useMemo(() => {
-    let list = store.leads;
-    if (viewScope === "mine" && user?.name) {
-      list = list.filter((l) => doesLeadMatchUser(l, user.name));
-    }
+    let list = scopedLeads;
     if (search.trim()) {
       const q = search.toLowerCase();
       list = list.filter(
@@ -231,9 +239,7 @@ export default function LeadsPage() {
       return (b.date || b.createdAt).localeCompare(a.date || a.createdAt);
     });
   }, [
-    store.leads,
-    viewScope,
-    user?.name,
+    scopedLeads,
     search,
     filterStage,
     filterLeadType,
@@ -559,19 +565,21 @@ export default function LeadsPage() {
       >
         <div className="view-toggle">
           <button
-            className={viewScope === "mine" ? "active" : ""}
+            className={!isAdmin || viewScope === "mine" ? "active" : ""}
             onClick={() => setViewScope("mine")}
             title="Show only leads assigned to you (as Sales Owner or Sourcer)"
           >
             👤 My Assigned ({myAssignedCount.toLocaleString()})
           </button>
-          <button
-            className={viewScope === "all" ? "active" : ""}
-            onClick={() => setViewScope("all")}
-            title="Show all team leads"
-          >
-            🌐 All Leads ({store.leads.length.toLocaleString()})
-          </button>
+          {isAdmin && (
+            <button
+              className={viewScope === "all" ? "active" : ""}
+              onClick={() => setViewScope("all")}
+              title="Show all team leads"
+            >
+              🌐 All Leads ({store.leads.length.toLocaleString()})
+            </button>
+          )}
         </div>
         {(filterStage !== "All" ||
           filterLeadType !== "All" ||
@@ -608,7 +616,7 @@ export default function LeadsPage() {
           style={{ width: "auto", minWidth: 250 }}
         />
         <select value={filterStage} onChange={(e) => setFilterStage(e.target.value)}>
-          <option value="All">All stages ({store.leads.length})</option>
+          <option value="All">All stages ({scopedLeads.length})</option>
           {LEAD_STAGES.map((s) => (
             <option key={s} value={s}>
               {s} ({stageCounts[s] || 0})

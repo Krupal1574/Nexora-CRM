@@ -125,8 +125,28 @@ export default function ImportExportPage() {
   const [targetType, setTargetType] = useState<TargetEntity>("leads");
   const [duplicateMode, setDuplicateMode] = useState<DuplicateStrategy>("skip");
   const [matchOptions, setMatchOptions] = useState<DuplicateMatchOptions>(DEFAULT_DUPLICATE_OPTIONS);
+  const [bulkAssignSales, setBulkAssignSales] = useState<string>("");
+  const [bulkAssignSourcer, setBulkAssignSourcer] = useState<string>("");
+  const [teamMembers, setTeamMembers] = useState<string[]>([]);
   const [importing, setImporting] = useState(false);
   const [importSummary, setImportSummary] = useState<BulkImportSummary | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/crm/team", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!active || !data?.users) return;
+        const names = (data.users as Array<{ name?: string; isActive?: boolean }>)
+          .filter((u) => u.name && u.isActive !== false)
+          .map((u) => u.name!.trim());
+        setTeamMembers(Array.from(new Set(names)));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   /* ── Tab 2: Google Sheets Sync ── */
   const [sheetUrl, setSheetUrl] = useState("");
@@ -266,8 +286,16 @@ export default function ImportExportPage() {
 
   const normalizedRows: NormalizedImportRow[] = useMemo(() => {
     if (!parsedSheet) return [];
-    return normalizeMappedRows(parsedSheet.dataRows, columnMap, fileName || "Spreadsheet Import", parsedSheet.headers);
-  }, [parsedSheet, columnMap, fileName]);
+    const base = normalizeMappedRows(parsedSheet.dataRows, columnMap, fileName || "Spreadsheet Import", parsedSheet.headers);
+    if (targetType !== "leads" || (!bulkAssignSales && !bulkAssignSourcer)) {
+      return base;
+    }
+    return base.map((row) => ({
+      ...row,
+      ...(bulkAssignSales ? { salesPerson: bulkAssignSales } : {}),
+      ...(bulkAssignSourcer ? { leadPerson: bulkAssignSourcer } : {}),
+    }));
+  }, [parsedSheet, columnMap, fileName, targetType, bulkAssignSales, bulkAssignSourcer]);
 
   const existingRecordsForDedupe: DedupeComparableRecord[] = useMemo(() => {
     if (targetType === "leads") {
@@ -871,6 +899,56 @@ export default function ImportExportPage() {
                     <div className="card kpi">
                       <span>Duplicates in File</span>
                       <b style={{ color: "var(--bad)" }}>{duplicateAnalysis.fileDuplicateCount}</b>
+                    </div>
+                  </div>
+                )}
+
+                {targetType === "leads" && (
+                  <div
+                    className="card"
+                    style={{
+                      marginBottom: 14,
+                      padding: "12px 14px",
+                      background: "color-mix(in srgb, var(--bg) 65%, transparent)",
+                      border: "1px solid var(--bd)",
+                    }}
+                  >
+                    <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>
+                      👤 Bulk Assign Imported Leads (Optional)
+                    </div>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
+                      <div>
+                        <label style={{ fontSize: 12, color: "var(--mu)", display: "block", marginBottom: 4 }}>
+                          Sales Person / Owner
+                        </label>
+                        <select
+                          value={bulkAssignSales}
+                          onChange={(e) => setBulkAssignSales(e.target.value)}
+                        >
+                          <option value="">Use spreadsheet column / default</option>
+                          {teamMembers.map((name) => (
+                            <option key={name} value={name}>
+                              Assign all to: {name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label style={{ fontSize: 12, color: "var(--mu)", display: "block", marginBottom: 4 }}>
+                          Lead Person / Sourcer
+                        </label>
+                        <select
+                          value={bulkAssignSourcer}
+                          onChange={(e) => setBulkAssignSourcer(e.target.value)}
+                        >
+                          <option value="">Use spreadsheet column / default</option>
+                          {teamMembers.map((name) => (
+                            <option key={name} value={name}>
+                              Assign all to: {name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                     </div>
                   </div>
                 )}

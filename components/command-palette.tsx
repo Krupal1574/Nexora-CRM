@@ -27,7 +27,7 @@ export function CommandPalette({
   const { leads } = useLeadStore();
   const { candidates } = useCandidateStore();
   const { jobs } = useJobStore();
-  const { canImport } = useAuth();
+  const { user, isAdmin, canImport } = useAuth();
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -59,8 +59,18 @@ export function CommandPalette({
       ? quickActions.filter((a) => `${a.title} ${a.subtitle}`.toLowerCase().includes(q))
       : quickActions.slice(0, 5);
 
+    const visibleLeads = isAdmin
+      ? leads
+      : user?.name
+        ? leads.filter((l) => {
+            const first = user.name.split(" ")[0]?.toLowerCase() || "";
+            const owners = `${l.salesPerson || ""} ${l.owner || ""} ${l.leadPerson || ""}`.toLowerCase();
+            return owners.includes(user.name.toLowerCase()) || (first.length >= 3 && owners.includes(first));
+          })
+        : [];
+
     const leadMatches: PaletteItem[] = (q
-      ? leads.filter(
+      ? visibleLeads.filter(
           (l) =>
             l.name.toLowerCase().includes(q) ||
             (l.email && l.email.toLowerCase().includes(q)) ||
@@ -68,7 +78,7 @@ export function CommandPalette({
             (l.technology && l.technology.toLowerCase().includes(q)) ||
             (l.salesPerson && l.salesPerson.toLowerCase().includes(q))
         )
-      : leads
+      : visibleLeads
     )
       .slice(0, 6)
       .map((l) => ({
@@ -121,7 +131,7 @@ export function CommandPalette({
       }));
 
     return [...filteredActions, ...leadMatches, ...candMatches, ...jobMatches];
-  }, [query, leads, candidates, jobs, canImport]);
+  }, [query, leads, candidates, jobs, canImport, isAdmin, user?.name]);
 
   useEffect(() => {
     setActiveIndex(0);
