@@ -92,7 +92,17 @@ export default function DashboardPage() {
     }));
   })();
 
-  const pendingTasks = tasks.filter((t) => !t.done);
+  const myLeadIds = new Set(visibleLeads.map((l) => l.id));
+  const pendingTasks = tasks.filter((t) => {
+    if (t.done) return false;
+    if (isAdmin) return true;
+    const assignee = (t.assignedTo || "").toLowerCase();
+    const myFirst = firstName.toLowerCase();
+    const matchesUser =
+      (user?.name && assignee.includes(user.name.toLowerCase())) ||
+      (myFirst.length >= 3 && assignee.includes(myFirst));
+    return matchesUser || (t.relatedTo?.type === "lead" && myLeadIds.has(t.relatedTo.id));
+  });
 
   return (
     <CrmShell>

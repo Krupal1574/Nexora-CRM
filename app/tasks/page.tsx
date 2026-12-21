@@ -20,7 +20,7 @@ export default function TasksPage() {
   const candStore = useCandidateStore();
   const { show } = useToast();
   const { confirm, ConfirmDialog } = useConfirm();
-  const { isReadOnly } = useAuth();
+  const { user, isAdmin, isReadOnly } = useAuth();
 
   const [viewMode, setViewMode] = useState<"list" | "calendar">("list");
   const [filterCat, setFilterCat] = useState<string>("All");
@@ -41,14 +41,24 @@ export default function TasksPage() {
   });
 
   const filteredTasks = useMemo(() => {
+    const myLeadIds = new Set(leadStore.leads.map((l) => l.id));
+    const userFirst = user?.name?.split(" ")[0]?.toLowerCase() || "";
     return store.tasks.filter((t) => {
+      if (!isAdmin) {
+        const assignee = (t.assignedTo || "").toLowerCase();
+        const matchesUser =
+          (user?.name && assignee.includes(user.name.toLowerCase())) ||
+          (userFirst.length >= 3 && assignee.includes(userFirst));
+        const matchesMyLead = t.relatedTo?.type === "lead" && myLeadIds.has(t.relatedTo.id);
+        if (!matchesUser && !matchesMyLead) return false;
+      }
       if (filterCat !== "All" && t.category !== filterCat) return false;
       if (filterStatus === "pending" && t.done) return false;
       if (filterStatus === "completed" && !t.done) return false;
       if (filterOwner !== "All" && t.assignedTo !== filterOwner) return false;
       return true;
     });
-  }, [store.tasks, filterCat, filterStatus, filterOwner]);
+  }, [store.tasks, leadStore.leads, isAdmin, user?.name, filterCat, filterStatus, filterOwner]);
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
